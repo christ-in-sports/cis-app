@@ -42,7 +42,7 @@ export function TextParentLink({
           : 'inline-flex min-h-cis-tap-min items-center whitespace-nowrap text-cis-sm font-bold text-cis-action underline underline-offset-2 hover:text-cis-action-hover',
       )}
     >
-      {variant === 'button' ? 'Text parent about payment' : 'Text parent'}
+      Text parent
     </a>
   );
 }
