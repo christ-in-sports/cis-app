@@ -26,6 +26,8 @@ import {
   setRegistrationsConsent,
 } from './actions';
 import { AttachParent } from './attach-parent';
+import { TextParentLink } from './text-parent';
+import { stillOwes } from '@/lib/registration/payment-reminder';
 import {
   PaymentFields,
   PaymentsPanel,
@@ -929,6 +931,15 @@ export default function RegistrationsClient({
                             </div>
                           </div>
                         </div>
+                        {/* While chasing payments, text from the list without opening each
+                            kid. Under the photo and name, so it has the cell's full width. */}
+                        {chase === 'payment' && (
+                          <TextParentLink
+                            variant="link"
+                            guardianName={r.kid.guardian_name}
+                            guardianPhone={r.kid.guardian_phone}
+                          />
+                        )}
                       </td>
                       <td className="py-[10px] text-right text-cis-base font-extrabold tabular-nums">
                         {r.grade}
@@ -1028,6 +1039,15 @@ export default function RegistrationsClient({
                                 return result;
                               }}
                             />
+                          )}
+
+                          {isAdmin && stillOwes(r.payments) && (
+                            <div className="mb-cis-3">
+                              <TextParentLink
+                                guardianName={r.kid.guardian_name}
+                                guardianPhone={r.kid.guardian_phone}
+                              />
+                            </div>
                           )}
 
                           {isAdmin && (

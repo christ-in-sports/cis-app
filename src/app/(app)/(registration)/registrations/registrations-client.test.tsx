@@ -250,6 +250,48 @@ describe('roster row -- names', () => {
   });
 });
 
+describe('texting a parent about payment', () => {
+  const smsLink = () => screen.queryByRole('link', { name: 'Text parent about payment' });
+
+  it('offers a text to the guardian, with the reminder filled in, in an unpaid kid\'s details', () => {
+    renderRoster();
+    fireEvent.click(nameToggle());
+    const href = smsLink()!.getAttribute('href')!;
+    expect(href.startsWith('sms:+15105550111?&body=')).toBe(true);
+    expect(decodeURIComponent(href.split('body=')[1])).toContain('Hi Mariam, hope you are doing well!');
+  });
+
+  it('does not offer it once the fee is paid', () => {
+    renderRoster({
+      rows: [entry({ payments: [{ id: 'p', amount_cents: 10000, method: 'cash', received_at: '2026-10-01T18:00:00Z' }] })],
+    });
+    fireEvent.click(nameToggle());
+    expect(smsLink()).not.toBeInTheDocument();
+  });
+
+  it('is never shown to someone who is not Admin', () => {
+    renderRoster({ isAdmin: false });
+    expect(smsLink()).not.toBeInTheDocument();
+  });
+
+  it('puts a text link on each row while chasing payments, without opening the row', () => {
+    renderRoster();
+    expect(smsLink()).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /haven.t paid/ }));
+    const link = screen.getByRole('link', { name: 'Text parent' });
+    expect(link.getAttribute('href')).toMatch(/^sms:\+15105550111\?&body=/);
+    fireEvent.click(link);
+    expect(detailsAreOpen()).toBe(false);
+  });
+
+  it('says there is no number to text when the guardian phone is unusable', () => {
+    renderRoster({ rows: [entry({ kid: { ...entry().kid, guardian_phone: '555-0111' } })] });
+    fireEvent.click(nameToggle());
+    expect(smsLink()).not.toBeInTheDocument();
+    expect(screen.getByText('No guardian phone to text')).toBeInTheDocument();
+  });
+});
+
 describe('roster -- sorting by column', () => {
   const kid = (id: string, first_name: string, grade: number, division: 'juniors' | 'ambassadors') =>
     entry({
