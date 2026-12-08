@@ -19,6 +19,7 @@ import { SecondaryButton } from '@/components/cis/button';
 import { ChoiceGroup, TextInput } from '@/components/cis/form';
 import { RegistrationColumn } from '@/components/cis/registration-frame';
 import { Sheet, SheetHeading, SheetRule } from '@/components/cis/sheet';
+import { SortHeader } from '@/components/cis/sort-header';
 import {
   EVALUATION_LABELS,
   GENDER_LABELS,
@@ -30,6 +31,7 @@ import {
   sessionTeams,
   type ServantListRow,
 } from '@/lib/registration/servant-list';
+import { compareText, nextSort, sortRows, type SortState } from '@/lib/table-sort';
 
 type Show = 'all' | 'serving' | 'not-serving';
 
@@ -56,7 +58,28 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
-const th = 'pb-2 pr-3 text-left text-cis-sm font-bold text-cis-ink-muted';
+type SortKey = 'name' | 'serving' | 'session' | 'phone' | 'updated';
+
+/** Juniors, then Ambassadors, then No preference; not serving (no session) last. */
+const SESSION_ORDER = ['juniors', 'ambassadors', 'no_preference'] as const;
+const sessionRank = (r: ServantListRow) => {
+  const i = SESSION_ORDER.findIndex((s) => r.sessions.includes(s));
+  return i === -1 ? SESSION_ORDER.length : i;
+};
+
+const byName = (a: ServantListRow, b: ServantListRow) => compareText(a.full_name, b.full_name);
+
+const COMPARE: Record<SortKey, (a: ServantListRow, b: ServantListRow) => number> = {
+  name: byName,
+  // Ascending puts the servants who are serving first.
+  serving: (a, b) => Number(b.is_serving) - Number(a.is_serving),
+  session: (a, b) => sessionRank(a) - sessionRank(b),
+  phone: (a, b) => compareText(a.phone, b.phone),
+  updated: (a, b) => a.updated_at.localeCompare(b.updated_at),
+};
+
+/** Newest first is what someone checking for late changes wants on the first tap. */
+const FIRST_DIR: Partial<Record<SortKey, 'desc'>> = { updated: 'desc' };
 
 export default function ServantsClient({
   seasonName,
@@ -70,12 +93,19 @@ export default function ServantsClient({
   const [search, setSearch] = useState('');
   const [show, setShow] = useState<Show>('all');
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortState<SortKey>>({ key: 'name', dir: 'asc' });
+  const onSort = (key: SortKey) => setSort((s) => nextSort(s, key, FIRST_DIR[key]));
 
   const q = search.trim().toLowerCase();
-  const filtered = rows.filter(
-    (r) =>
-      (show === 'all' || (show === 'serving') === r.is_serving) &&
-      (!q || `${r.full_name} ${r.email}`.toLowerCase().includes(q)),
+  const filtered = sortRows(
+    rows.filter(
+      (r) =>
+        (show === 'all' || (show === 'serving') === r.is_serving) &&
+        (!q || `${r.full_name} ${r.email}`.toLowerCase().includes(q)),
+    ),
+    COMPARE[sort.key],
+    sort.dir,
+    byName,
   );
 
   const serving = rows.filter((r) => r.is_serving).length;
@@ -143,13 +173,17 @@ export default function ServantsClient({
               <table className="w-full min-w-[640px] border-collapse">
                 <thead>
                   <tr className="border-b-4 border-cis-ink-dark">
-                    <th scope="col" className={th}>Name</th>
-                    <th scope="col" className={th}>Serving</th>
-                    <th scope="col" className={th}>Session preference and teams</th>
-                    <th scope="col" className={th}>Phone</th>
-                    <th scope="col" className="pb-2 text-left text-cis-sm font-bold text-cis-ink-muted">
-                      Updated
-                    </th>
+                    <SortHeader label="Name" sortKey="name" sort={sort} onSort={onSort} className="pr-3" />
+                    <SortHeader label="Serving" sortKey="serving" sort={sort} onSort={onSort} className="pr-3" />
+                    <SortHeader
+                      label="Session preference and teams"
+                      sortKey="session"
+                      sort={sort}
+                      onSort={onSort}
+                      className="pr-3"
+                    />
+                    <SortHeader label="Phone" sortKey="phone" sort={sort} onSort={onSort} className="pr-3" />
+                    <SortHeader label="Updated" sortKey="updated" sort={sort} onSort={onSort} />
                   </tr>
                 </thead>
                 <tbody>

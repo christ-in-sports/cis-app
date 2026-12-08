@@ -250,6 +250,48 @@ describe('roster row -- names', () => {
   });
 });
 
+describe('roster -- sorting by column', () => {
+  const kid = (id: string, first_name: string, grade: number, division: 'juniors' | 'ambassadors') =>
+    entry({
+      registration_id: `reg-${id}`,
+      grade,
+      division,
+      kid: { ...entry().kid, id: `kid-${id}`, first_name, last_name: 'Test' },
+    });
+  const rows = [kid('1', 'Mina', 6, 'juniors'), kid('2', 'Abanoub', 9, 'ambassadors'), kid('3', 'Peter', 7, 'juniors')];
+  const order = () =>
+    within(screen.getByRole('table'))
+      .getAllByRole('button', { expanded: false })
+      .map((b) => b.textContent);
+
+  it('starts by name A to Z, and flips to Z to A on a second press', () => {
+    renderRoster({ rows });
+    expect(order()).toEqual(['Abanoub Test', 'Mina Test', 'Peter Test']);
+    expect(screen.getByRole('columnheader', { name: /Name/ })).toHaveAttribute('aria-sort', 'ascending');
+    fireEvent.click(screen.getByRole('button', { name: /^Name/ }));
+    expect(order()).toEqual(['Peter Test', 'Mina Test', 'Abanoub Test']);
+    expect(screen.getByRole('columnheader', { name: /Name/ })).toHaveAttribute('aria-sort', 'descending');
+  });
+
+  it('sorts by grade, lowest first, then highest first', () => {
+    renderRoster({ rows });
+    const grade = screen.getByRole('button', { name: /^Grade/ });
+    fireEvent.click(grade);
+    expect(order()).toEqual(['Mina Test', 'Peter Test', 'Abanoub Test']);
+    expect(screen.getByRole('columnheader', { name: /Name/ })).not.toHaveAttribute('aria-sort');
+    fireEvent.click(grade);
+    expect(order()).toEqual(['Abanoub Test', 'Peter Test', 'Mina Test']);
+  });
+
+  it('sorts by division, Juniors first, with names in order inside each', () => {
+    renderRoster({ rows });
+    fireEvent.click(screen.getByRole('button', { name: /^Division/ }));
+    expect(order()).toEqual(['Mina Test', 'Peter Test', 'Abanoub Test']);
+    fireEvent.click(screen.getByRole('button', { name: /^Division/ }));
+    expect(order()).toEqual(['Abanoub Test', 'Mina Test', 'Peter Test']);
+  });
+});
+
 const peter = () =>
   entry({
     registration_id: 'reg-2',
