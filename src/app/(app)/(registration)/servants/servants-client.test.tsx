@@ -52,6 +52,66 @@ const rows = [row(), notServing];
 const renderList = (over: Partial<React.ComponentProps<typeof ServantsClient>> = {}) =>
   render(<ServantsClient seasonName="CIS 2026-2027" rows={rows} loadFailed={false} {...over} />);
 
+const nameOrder = () =>
+  within(screen.getByRole('table'))
+    .getAllByRole('button', { expanded: false })
+    .map((b) => b.textContent);
+
+describe('sorting by column', () => {
+  const list = [
+    row({ id: 'a', full_name: 'Mina Hanna', sessions: ['ambassadors'], updated_at: '2026-10-03T00:00:00Z' }),
+    row({
+      id: 'b',
+      full_name: 'Abanoub Saad',
+      is_serving: false,
+      sessions: [],
+      juniors_subteams: [],
+      ambassadors_other: null,
+      updated_at: '2026-10-05T00:00:00Z',
+    }),
+    row({ id: 'c', full_name: 'Sara Youssef', sessions: ['juniors'], updated_at: '2026-10-01T00:00:00Z' }),
+  ];
+
+  it('starts by name, A to Z, and says so to a screen reader', () => {
+    renderList({ rows: list });
+    expect(nameOrder()).toEqual(['Abanoub Saad', 'Mina Hanna', 'Sara Youssef']);
+    expect(screen.getByRole('columnheader', { name: /Name/ })).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.getByRole('columnheader', { name: /Phone/ })).not.toHaveAttribute('aria-sort');
+  });
+
+  it('flips to Z to A when Name is pressed again', () => {
+    renderList({ rows: list });
+    fireEvent.click(screen.getByRole('button', { name: /^Name/ }));
+    expect(nameOrder()).toEqual(['Sara Youssef', 'Mina Hanna', 'Abanoub Saad']);
+    expect(screen.getByRole('columnheader', { name: /Name/ })).toHaveAttribute('aria-sort', 'descending');
+  });
+
+  it('sorts Updated newest first on the first press, then oldest first', () => {
+    renderList({ rows: list });
+    const updated = screen.getByRole('button', { name: /^Updated/ });
+    fireEvent.click(updated);
+    expect(nameOrder()).toEqual(['Abanoub Saad', 'Mina Hanna', 'Sara Youssef']);
+    expect(screen.getByRole('columnheader', { name: /Updated/ })).toHaveAttribute('aria-sort', 'descending');
+    fireEvent.click(updated);
+    expect(nameOrder()).toEqual(['Sara Youssef', 'Mina Hanna', 'Abanoub Saad']);
+  });
+
+  it('puts servants who are serving first, and orders sessions Juniors, Ambassadors, none', () => {
+    renderList({ rows: list });
+    fireEvent.click(screen.getByRole('button', { name: /^Serving/ }));
+    expect(nameOrder()).toEqual(['Mina Hanna', 'Sara Youssef', 'Abanoub Saad']);
+    fireEvent.click(screen.getByRole('button', { name: /^Session preference/ }));
+    expect(nameOrder()).toEqual(['Sara Youssef', 'Mina Hanna', 'Abanoub Saad']);
+  });
+
+  it('keeps the sort while searching', () => {
+    renderList({ rows: list });
+    fireEvent.click(screen.getByRole('button', { name: /^Name/ }));
+    fireEvent.change(screen.getByLabelText('Search servants'), { target: { value: 'a' } });
+    expect(nameOrder()[0]).toBe('Sara Youssef');
+  });
+});
+
 describe('Admin servants list', () => {
   it('shows each registration in a real table, with counts', () => {
     renderList();

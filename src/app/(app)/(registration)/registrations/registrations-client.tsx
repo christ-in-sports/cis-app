@@ -16,6 +16,8 @@ import { useToast } from '@/components/ui/toast';
 import { Sheet, SheetHeading, SheetRule } from '@/components/cis/sheet';
 import { BoardHeader } from '@/components/cis/board-shell';
 import { RegistrationColumn } from '@/components/cis/registration-frame';
+import { SortHeader } from '@/components/cis/sort-header';
+import { compareText, nextSort, sortRows as sortBy, type SortState } from '@/lib/table-sort';
 import {
   attachKidToParent,
   deletePayment,
@@ -193,12 +195,21 @@ interface RosterEntry_Row {
 }
 
 // First name, then last: the order the names are shown in, as on Servants.
-const sortRows = (rows: RosterEntry[]) =>
-  [...rows].sort(
-    (a, b) =>
-      a.kid.first_name.localeCompare(b.kid.first_name) ||
-      a.kid.last_name.localeCompare(b.kid.last_name)
-  );
+const byName = (a: RosterEntry, b: RosterEntry) =>
+  compareText(a.kid.first_name, b.kid.first_name) || compareText(a.kid.last_name, b.kid.last_name);
+
+const sortRows = (rows: RosterEntry[]) => [...rows].sort(byName);
+
+type SortKey = 'name' | 'grade' | 'division';
+
+const DIVISION_ORDER: Division[] = ['juniors', 'ambassadors'];
+
+const COMPARE: Record<SortKey, (a: RosterEntry, b: RosterEntry) => number> = {
+  name: byName,
+  grade: (a, b) => a.grade - b.grade,
+  // Juniors before Ambassadors, the age order, rather than alphabetical.
+  division: (a, b) => DIVISION_ORDER.indexOf(a.division) - DIVISION_ORDER.indexOf(b.division),
+};
 
 export default function RegistrationsClient({
   initial,
@@ -221,6 +232,8 @@ export default function RegistrationsClient({
   const [rows, setRows] = useState<RosterEntry[]>(() => sortRows(initial));
   const [search, setSearch] = useState('');
   const [divisionFilter, setDivisionFilter] = useState<'all' | Division>('all');
+  const [sort, setSort] = useState<SortState<SortKey>>({ key: 'name', dir: 'asc' });
+  const onSort = (key: SortKey) => setSort((s) => nextSort(s, key));
   const [saving, setSaving] = useState(false);
 
   const [editing, setEditing] = useState<RosterEntry | null>(null);
@@ -251,7 +264,7 @@ export default function RegistrationsClient({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return rows.filter((r) => {
+    const matching = rows.filter((r) => {
       if (divisionFilter !== 'all' && r.division !== divisionFilter) return false;
       if (chase === 'consent' && r.consent_given_at !== null) return false;
       if (chase === 'payment' && r.payments.length > 0) return false;
@@ -262,7 +275,8 @@ export default function RegistrationsClient({
         r.kid.guardian_phone, r.kid.guardian_email, r.kid.phone,
       ].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [rows, search, divisionFilter, chase, missingPhotoOnly]);
+    return sortBy(matching, COMPARE[sort.key], sort.dir, byName);
+  }, [rows, search, divisionFilter, chase, missingPhotoOnly, sort]);
 
   /** Every kid needs a photo; these are the ones still without. */
   const missingPhoto = useMemo(() => rows.filter((r) => !r.kid.photo).length, [rows]);
@@ -842,15 +856,9 @@ export default function RegistrationsClient({
                     {chase === 'payment' ? 'Select' : 'Received'}
                   </th>
                 )}
-                <th scope="col" className="pb-2 text-left text-cis-sm font-bold text-cis-ink-muted">
-                  Name
-                </th>
-                <th scope="col" className="pb-2 text-right text-cis-sm font-bold text-cis-ink-muted">
-                  Grade
-                </th>
-                <th scope="col" className="pb-2 pl-3 text-left text-cis-sm font-bold text-cis-ink-muted">
-                  Division
-                </th>
+                <SortHeader label="Name" sortKey="name" sort={sort} onSort={onSort} />
+                <SortHeader label="Grade" sortKey="grade" sort={sort} onSort={onSort} align="right" />
+                <SortHeader label="Division" sortKey="division" sort={sort} onSort={onSort} className="pl-3" />
               </tr>
             </thead>
             <tbody>
