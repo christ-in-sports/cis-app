@@ -14,6 +14,12 @@ import {
   formatCents,
 } from './payment';
 
+/**
+ * The first Sunday of the season, as the reminder words it: the payment is due
+ * before then. Change it each season.
+ */
+export const SEASON_START = 'Jan 3rd';
+
 /** The guardian's first name, or nothing when no name was given. */
 function firstName(guardianName: string | null | undefined): string {
   return (guardianName ?? '').trim().split(/\s+/)[0] ?? '';
@@ -30,12 +36,26 @@ export function paymentReminderText(
   const name = firstName(guardianName);
   const fee = feeCents === null ? '' : `Fee is ${formatCents(feeCents)} per kid, and you`;
   return [
-    `Hi${name ? ` ${name}` : ''}, hope you are doing well! Just reaching out to remind you of the ` +
-      'outstanding CIS registration payment for your kids. ' +
-      `${fee || 'You'} can pay through Venmo, PayPal or cash to Maria Ehab or Joseph Tadrous.`,
+    `Hi${name ? ` ${name}` : ''}! 😊`,
+    '',
+    'This is a friendly reminder that we have not yet received the complete payment for the CIS ' +
+      'Season Registration.',
+    '',
+    `Please note that our season starts on ${SEASON_START}, and the payment has to be received ` +
+      'before that date.',
+    '',
+    `${fee || 'You'} can pay through Venmo, PayPal or cash to Maria Ehab or Joseph Tadrous.`,
     '',
     `Venmo: ${VENMO_PROFILE_URL}`,
     `PayPal: ${PAYPAL_URL}`,
+    '',
+    'If you have any questions or concerns, please let us know as soon as possible so we can ' +
+      'assist you.',
+    '',
+    'Thank you for your understanding and prompt attention to this matter!',
+    '',
+    'God bless,',
+    'CIS Family',
   ].join('\n');
 }
 

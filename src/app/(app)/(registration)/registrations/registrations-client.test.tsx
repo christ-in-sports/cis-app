@@ -251,14 +251,14 @@ describe('roster row -- names', () => {
 });
 
 describe('texting a parent about payment', () => {
-  const smsLink = () => screen.queryByRole('link', { name: 'Text parent about payment' });
+  const smsLink = () => screen.queryByRole('link', { name: 'Text parent' });
 
   it('offers a text to the guardian, with the reminder filled in, in an unpaid kid\'s details', () => {
     renderRoster();
     fireEvent.click(nameToggle());
     const href = smsLink()!.getAttribute('href')!;
     expect(href.startsWith('sms:+15105550111?&body=')).toBe(true);
-    expect(decodeURIComponent(href.split('body=')[1])).toContain('Hi Mariam, hope you are doing well!');
+    expect(decodeURIComponent(href.split('body=')[1])).toContain('Hi Mariam! 😊');
   });
 
   it('does not offer it once the fee is paid', () => {

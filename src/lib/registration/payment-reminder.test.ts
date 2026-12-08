@@ -1,20 +1,29 @@
 import { paymentReminderText, smsUrl, stillOwes } from './payment-reminder';
 
 describe('paymentReminderText', () => {
-  it('greets the guardian by first name and carries the fee and both links', () => {
+  it('greets the guardian by first name and carries the deadline, fee and both links', () => {
     expect(paymentReminderText('Mariam Guirguis')).toBe(
-      'Hi Mariam, hope you are doing well! Just reaching out to remind you of the outstanding ' +
-        'CIS registration payment for your kids. Fee is $100 per kid, and you can pay through ' +
-        'Venmo, PayPal or cash to Maria Ehab or Joseph Tadrous.\n\n' +
+      'Hi Mariam! 😊\n\n' +
+        'This is a friendly reminder that we have not yet received the complete payment for the ' +
+        'CIS Season Registration.\n\n' +
+        'Please note that our season starts on Jan 3rd, and the payment has to be received before ' +
+        'that date.\n\n' +
+        'Fee is $100 per kid, and you can pay through Venmo, PayPal or cash to Maria Ehab or ' +
+        'Joseph Tadrous.\n\n' +
         'Venmo: https://venmo.com/u/CIS-stantonios\n' +
-        'PayPal: https://paypal.me/ChristinSports/',
+        'PayPal: https://paypal.me/ChristinSports/\n\n' +
+        'If you have any questions or concerns, please let us know as soon as possible so we can ' +
+        'assist you.\n\n' +
+        'Thank you for your understanding and prompt attention to this matter!\n\n' +
+        'God bless,\n' +
+        'CIS Family',
     );
   });
 
   it('says just "Hi" with no guardian name, and drops the fee line when there is no fee', () => {
     const text = paymentReminderText('  ', null);
-    expect(text.startsWith('Hi, hope you are doing well!')).toBe(true);
-    expect(text).toContain('for your kids. You can pay through Venmo');
+    expect(text.startsWith('Hi! 😊')).toBe(true);
+    expect(text).toContain('\n\nYou can pay through Venmo');
     expect(text).not.toContain('Fee is');
   });
 });
