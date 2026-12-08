@@ -36,6 +36,9 @@ export interface PaymentMethodInfo {
   url?: string;
 }
 
+/** The PayPal link families pay through, shared by the form and the reminder text. */
+export const PAYPAL_URL = 'https://paypal.me/ChristinSports/';
+
 export const PAYMENT_METHODS: readonly PaymentMethodInfo[] = [
   { id: 'cash', label: 'Cash', detail: 'Give it to Maria Ehab or Joseph Tadrous' },
   { id: 'venmo', label: 'Venmo', detail: '@CIS-stantonios' },
@@ -43,7 +46,7 @@ export const PAYMENT_METHODS: readonly PaymentMethodInfo[] = [
     id: 'paypal',
     label: 'PayPal',
     detail: 'paypal.me/ChristinSports',
-    url: 'https://paypal.me/ChristinSports/',
+    url: PAYPAL_URL,
   },
 ];
 
@@ -55,6 +58,13 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
 
 /** The Venmo account families pay, without the @. */
 export const VENMO_USERNAME = 'CIS-stantonios';
+
+/**
+ * The Venmo account's profile page. Unlike `venmoPayUrl` it carries no amount or
+ * kid, so it suits a message about every kid in a family; on a phone it opens
+ * the Venmo app.
+ */
+export const VENMO_PROFILE_URL = `https://venmo.com/u/${VENMO_USERNAME}`;
 
 function venmoQuery(kidName: string, feeCents: number | null): string {
   const name = kidName.trim().replace(/\s+/g, ' ');
