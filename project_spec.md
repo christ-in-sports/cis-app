@@ -261,6 +261,12 @@ Divisions (`juniors` / `ambassadors`) are an attribute on `Registration` and `Te
 - **`Registration` is unique on (`kid_id`, `season_id`).** `Attendance_Kid` references the registration through `registration_id`; `SpiritualRecord` still references `kid_id`.
 - **Payments are recorded by an Admin, by hand, until Stripe (v1.0).** Writes go only through `record_payments(registration_ids[], amount_cents, method)` and `delete_payment(id)`, both admin-only, with `received_at` and `recorded_by` stamped by the database. The table has no write policy. Admin and the kid's linked parent can read payments; Program Team and coaches cannot. The fee and the payment methods shown to parents are constants in `src/lib/registration/payment.ts`. The fee is $100 per kid (`REGISTRATION_FEE_CENTS = 10000`). The parent form never shows payment status, and the CSV import never creates payments.
 
+CISers CSV export asks for Juniors only, Ambassadors only, or both. It uses the full
+current-season roster regardless of page filters and table sort, ordered by division
+(Juniors before Ambassadors), numeric grade ascending, then first name and last name
+ascending. The download keeps the existing roster columns and identifies the division
+choice in its filename.
+
 ### 2.4.1 Team attendance implementation
 
 - `/teams` is the standalone Admin/Program team manager, linked from Today, More, Attendance and Sports. Kids come from active current-season `registrations` joined to `kids`, without the attendance fallback to an older populated season. Teams can be created before registrations arrive. This page writes the existing `ministry_teams`, `team_coaches`, and `registrations.team_id` through authenticated Server Actions and existing RLS/RPCs; no duplicate team store or sync job is introduced. Team mutations invalidate all three sections. Teams and Sports refresh visible server data every 10 seconds and on focus. Sports setup counts only active teams, retaining retired team records for historical game names. `/attendance/teams` redirects to `/teams` preserving archive/division filters.

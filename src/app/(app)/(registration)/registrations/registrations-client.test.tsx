@@ -776,3 +776,92 @@ describe('roster row -- attaching a kid to a parent account (ENG-30)', () => {
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Kid attached' }));
   });
 });
+
+/** Exercise the actual downloaded CSV, including its choice, contents and fixed order. */
+describe('CSV export', () => {
+  let downloaded: Blob | undefined;
+  const csvRows = [
+    ['a10', 'Aaron', 'Older', 10, 'ambassadors'],
+    ['j7', 'Beth', 'Junior', 7, 'juniors'],
+    ['a7', 'Zoe', 'Ambassador', 7, 'ambassadors'],
+    ['j6z', 'Adam', 'Zed', 6, 'juniors'],
+    ['j4', 'Zoe', 'Young', 4, 'juniors'],
+    ['a9', 'Mina', 'Middle', 9, 'ambassadors'],
+    ['j6a', 'adam', 'Able', 6, 'juniors'],
+  ].map(([id, first, last, grade, division]) => entry({
+    registration_id: String(id),
+    grade: Number(grade),
+    division: division as RosterEntry['division'],
+    kid: { ...entry().kid, id: String(id), first_name: String(first), last_name: String(last) },
+  }));
+
+  beforeEach(() => {
+    downloaded = undefined;
+    URL.createObjectURL = jest.fn((blob: Blob) => { downloaded = blob; return 'blob:roster'; });
+    URL.revokeObjectURL = jest.fn();
+    jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  async function exportedNames() {
+    expect(downloaded).toBeDefined();
+    const csv = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(downloaded!);
+    });
+    const Papa = await import('papaparse');
+    const parsed = Papa.parse<Record<string, string>>(csv, { header: true });
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.meta.fields).toContain('guardian_email');
+    return parsed.data.map((row) => `${row.first_name} ${row.last_name}`);
+  }
+
+  it.each([
+    ['Both', ['Zoe Young', 'adam Able', 'Adam Zed', 'Beth Junior', 'Zoe Ambassador', 'Mina Middle', 'Aaron Older']],
+    ['Juniors only', ['Zoe Young', 'adam Able', 'Adam Zed', 'Beth Junior']],
+    ['Ambassadors only', ['Zoe Ambassador', 'Mina Middle', 'Aaron Older']],
+  ])('exports %s sorted by division, numeric grade, first name and last name', async (choice, names) => {
+    renderRoster({ rows: csvRows });
+    // Export must have its own fixed sort, even when the table is descending.
+    fireEvent.click(screen.getByRole('button', { name: 'Grade' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Grade' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'Export CISers' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: choice }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Download CSV' }));
+    expect(await exportedNames()).toEqual(names);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('exports from the whole season roster despite a search with no matches', async () => {
+    renderRoster({ rows: csvRows });
+    fireEvent.change(screen.getByPlaceholderText('Search name, guardian, phone…'), { target: { value: 'Nobody matches this' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Both' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    expect(await exportedNames()).toHaveLength(7);
+  });
+
+  it('does not download when cancelled', () => {
+    renderRoster();
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('disables download when the chosen division is empty', () => {
+    renderRoster();
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Ambassadors only' }));
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('0 CISers to export');
+  });
+
+  it('disables export when the season roster is empty', () => {
+    renderRoster({ rows: [] });
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled();
+  });
+});

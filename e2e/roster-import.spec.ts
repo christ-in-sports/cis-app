@@ -14,6 +14,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { Client } from 'pg';
 import path from 'node:path';
+import Papa from 'papaparse';
 
 const DB_URL =
   process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
@@ -228,6 +229,43 @@ test('the kid list sits in the app shell, with CISers as the current tab', async
   await expect(app.getByRole('link', { name: 'More' })).toHaveAttribute('aria-current', 'page');
   await app.getByRole('link', { name: 'Today' }).click();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test('CSV export asks for divisions and orders the full season roster', async ({ page }) => {
+  const roster = await withDb(async (client) => (await client.query<{
+    first_name: string; last_name: string; grade: string; division: string;
+  }>(`
+    select k.first_name, k.last_name, r.grade::text, r.division
+    from registrations r join kids k on k.id = r.kid_id
+    join seasons s on s.id = r.season_id where s.is_current
+    order by case r.division when 'juniors' then 0 else 1 end,
+             r.grade, lower(k.first_name), lower(k.last_name)
+  `)).rows);
+  expect(roster.some((row) => row.division === 'juniors')).toBe(true);
+  expect(roster.some((row) => row.division === 'ambassadors')).toBe(true);
+  await signIn(page);
+  await page.goto('/registrations');
+  // Export choices override the on-screen division, search and table sort.
+  await page.getByRole('combobox', { name: 'Division' }).selectOption('ambassadors');
+  await page.getByPlaceholder('Search name, guardian, phone…').fill('No matching CISer');
+
+  for (const [label, division] of [['Juniors only', 'juniors'], ['Ambassadors only', 'ambassadors'], ['Both', 'both']]) {
+    await page.getByRole('button', { name: 'Export CSV', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Export CISers' });
+    await dialog.getByRole('radio', { name: label, exact: true }).check();
+    const downloadEvent = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'Download CSV' }).click();
+    const download = await downloadEvent;
+    expect(download.suggestedFilename()).toMatch(new RegExp(`^cis-registrations-${division}-.*\\.csv$`));
+    const stream = await download.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
+    const parsed = Papa.parse<Record<string, string>>(Buffer.concat(chunks).toString('utf8'), { header: true });
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.data.map(({ first_name, last_name, grade, division }) => ({ first_name, last_name, grade, division })))
+      .toEqual(roster.filter((row) => division === 'both' || row.division === division));
+    await expect(dialog).toHaveCount(0);
+  }
 });
 
 test('a non-admin cannot reach the import screen', async ({ page }) => {
