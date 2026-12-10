@@ -252,7 +252,8 @@ test('CSV export asks for divisions and orders the full season roster', async ({
   for (const [label, division] of [['Juniors only', 'juniors'], ['Ambassadors only', 'ambassadors'], ['Both', 'both']]) {
     await page.getByRole('button', { name: 'Export CSV', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Export CISers' });
-    await dialog.getByRole('radio', { name: label, exact: true }).check();
+    await dialog.getByText(label, { exact: true }).click();
+    await expect(dialog.getByRole('radio', { name: label, exact: true })).toBeChecked();
     const downloadEvent = page.waitForEvent('download');
     await dialog.getByRole('button', { name: 'Download CSV' }).click();
     const download = await downloadEvent;
