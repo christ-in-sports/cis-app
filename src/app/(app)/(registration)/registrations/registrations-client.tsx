@@ -2,7 +2,6 @@
 
 import { Fragment, useMemo, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import Papa from 'papaparse';
 import { createClient } from '@/lib/supabase/client';
 import { PhotoError } from '@/lib/photo/prepare';
 import type { KidPhoto } from '@/lib/photo/types';
@@ -26,6 +25,7 @@ import {
   setRegistrationsConsent,
 } from './actions';
 import { AttachParent } from './attach-parent';
+import { RosterExport } from './roster-export';
 import { TextParentLink } from './text-parent';
 import { stillOwes } from '@/lib/registration/payment-reminder';
 import {
@@ -620,27 +620,6 @@ export default function RegistrationsClient({
     }
   };
 
-  const exportCsv = () => {
-    const csv = Papa.unparse({
-      fields: [
-        'first_name', 'last_name', 'dob', 'gender', 'grade', 'division', 'tshirt_size',
-        'home_address', 'email', 'phone', 'guardian_name', 'guardian_phone',
-        'guardian_email', 'emergency_contact_name', 'emergency_contact_phone', 'allergies',
-      ],
-      data: filtered.map((r) => [
-        r.kid.first_name, r.kid.last_name, r.kid.dob, r.kid.gender, r.grade, r.division,
-        r.tshirt_size, r.kid.home_address, r.kid.email ?? '', r.kid.phone ?? '',
-        r.kid.guardian_name, r.kid.guardian_phone, r.kid.guardian_email,
-        r.kid.emergency_contact_name, r.kid.emergency_contact_phone, r.kid.allergies ?? '',
-      ]),
-    });
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `cis-registrations-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
 
   if (!isAdmin) {
     return (
@@ -1133,14 +1112,7 @@ export default function RegistrationsClient({
           "get the roster out" already is. Admin-only, matching the import
           page's own gate. */}
       <div className="flex flex-col gap-cis-2 sm:flex-row">
-        <SecondaryButton
-          block
-          className="sm:flex-1"
-          onClick={exportCsv}
-          disabled={filtered.length === 0}
-        >
-          Export CSV
-        </SecondaryButton>
+        <RosterExport rows={rows} />
         {isAdmin && (
           <Link href="/admin/imports" className={`${secondaryButtonClasses} w-full sm:flex-1`}>
             Import from CSV
