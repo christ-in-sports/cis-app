@@ -28,6 +28,11 @@ issue holds the detail; this file is the index of "what's now different from the
 
 ## Decisions
 
+### 2026-12-10 — Directors take attendance for all serving servants
+- **Decision:** Add Director-only servant attendance with On time, Late, Absent, Excused and Unmarked. Directors enter excuses; Excused requires a reason. Servants do not check themselves in or view attendance. This supersedes the planned coach self-attendance permission.
+- **Why:** Leadership needs a quick, consistent roll call and a record of absence excuses.
+- **Reference:** User-confirmed scope; `project_spec.md` §1.5 and Servant attendance.
+
 ### 2026-11-24 — Waiver text and its four statements on the form; Venmo pay link
 - **PRD reference:** the waiver/consent step of parent registration (`project_spec.md` §1.4, §2.4) and payment instructions (ENG-9)
 - **What changed:** The form no longer links to the Google Form waiver. It shows the text of the program's "Liability Waiver & Parental Consent" PDF and its four statements as tick boxes; all four are required to register. A "Pay $100 with Venmo" button opens Venmo (the app on a phone, else the website) with @CIS-stantonios, $100 and a note of the kid's first and last name plus "CIS Registration" filled in.

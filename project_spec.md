@@ -67,7 +67,8 @@ The app supports **7 roles**. A person may hold more than one role simultaneousl
 | View kid attendance | ✓ | ✓ | ✓ | ✓ (own teams) | ✗ | ✗ | ✗ |
 | View own team roster | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Update kid attendance | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✗ |
-| Update coach attendance | ✓ | ✓ | ✗ | ✓ (self) | ✗ | ✗ | ✗ |
+| View servant attendance and excuses | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Create days and mark servant attendance | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Update verse/psalm points | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ |
 | View verses & psalms | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Register kids | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ (self) |
@@ -235,7 +236,8 @@ Divisions (`juniors` / `ambassadors`) are an attribute on `Registration` and `Te
 | `Attendance_Kid` (`attendance_records`) | id, registration_id, day_id, status, note, marked_by, marked_at, method | belongs to `Registration`, `AttendanceDay` |
 | `AttendanceDay` | id, season_id, group_id, date, label?, locked, archived_at?, roster_frozen | belongs to `Season`, `AttendanceGroup`; has many attendance records |
 | `AttendanceTeamSnapshot` | id, day_id?, registration_id, team_id? | freezes a day's team assignment; null day_id preserves retired team membership independently of days |
-| `Attendance_Coach` | id, coach_user_id, event_id, status, note | belongs to `User`, `Event` |
+| `ServantAttendanceDay` | id, season_id, date, locked, created_by, created_at | unique per season/date |
+| `ServantAttendanceRecord` | id, day_id, servant_registration_id?, full_name, status, excuse?, marked_by?, marked_at? | saved servant roll call; retains names and marks if a registration is removed |
 | `Verse` | id, reference, text, point_value, week_theme, is_active | has many `SpiritualRecord` |
 | `SpiritualRecord` | id, kid_id, verse_id, points_awarded, logged_by_user_id, date | belongs to `Kid`, `Verse` |
 | `SportBlock` | id, season_id, division, sport, format (`league` / `knockout` / `league_knockout`), league_structure? (`round_robin` / `groups`), status (`setup` / `league` / `knockout` / `completed`), starts_on?, ends_on?, settings | one sport for one division over 3–4 weeks; belongs to `Season`; has many `Game`, `SportBlockPlace` |
@@ -266,6 +268,29 @@ current-season roster regardless of page filters and table sort, ordered by divi
 (Juniors before Ambassadors), numeric grade ascending, then first name and last name
 ascending. The download keeps the existing roster columns and identifies the division
 choice in its filename.
+
+### Servant attendance
+
+`/servant-attendance` is Director-only, linked from Today and More. Directors create
+an attendance day for the current season. The day snapshots all servant registrations
+marked as serving, including their names, and initially leaves them unmarked. Existing
+dates reopen instead of creating duplicates. Refresh roster adds new serving registrations
+without removing saved entries or changing marks.
+
+Directors record On time, Late, Absent, or Excused. Excused requires a nonblank reason
+of at most 1,000 characters; other marks clear any previous excuse. Unmarked is distinct
+from absent. Single-tap marks and a bulk action for all still-unmarked servants simplify
+the roll call. Search and status filters do not narrow that bulk action. Days can be
+closed and reopened; Postgres rejects edits and roster refreshes while closed.
+
+`servant_attendance_days` and `servant_attendance_records` have Director-only RLS.
+Authenticated users have only read access plus column-limited updates for Directors;
+roster creation/refresh uses authenticated, explicitly Director-gated RPCs. Database
+triggers preserve record identity, serialize marks with day locks, and stamp the actor
+and time. Attendance reads expose only the saved name, status and excuse, not the
+registration's DOB, address or contacts. All non-Director roles, including the servant
+themself, cannot read or mark servant attendance. This replaces the planned coach-only
+self-attendance story with the Director-managed servant roll call.
 
 ### 2.4.1 Team attendance implementation
 

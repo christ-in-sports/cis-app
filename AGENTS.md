@@ -210,7 +210,7 @@ Every PR that touches the items in the "non-negotiable" list must include or upd
 
 ## 8. Attendance conventions
 
-- Director retains all former Admin permissions. Admin shares operational permissions, but only Director may view all servant registrations or manage user roles. Both can submit/read their own servant registration. Always name Director alongside Admin in operational role checks.
+- Director retains all former Admin permissions. Admin shares operational permissions, but only Director may view all servant registrations, manage user roles, or read/manage servant attendance. Both can submit/read their own servant registration. Always name Director alongside Admin in operational role checks.
 
 
 - Attendance UI uses `BoardShell`, `Sheet`, CIS form controls and `AttendanceRow`; attendance mutations go through `src/app/(app)/attendance/actions.ts` with Zod input validation. Team mutations live in `src/app/(app)/teams/actions.ts`.
@@ -233,6 +233,9 @@ Every PR that touches the items in the "non-negotiable" list must include or upd
 
 ## 9. App shell and navigation
 
+- `/servant-attendance` is Director-only. Its separate season/date days snapshot serving servant registrations; refresh only adds missing entries. On time, Late, Absent, Excused and Unmarked stay distinct. Excused requires a reason; changing to another status clears it. Postgres stamps the actor/time and blocks marking/refreshing closed days. The bulk On time action changes only unmarked records across the full day, independent of filters. Never widen `servant_registrations` access or give servants self-service attendance access.
+
+
 - Every signed-in screen lives in the `src/app/(app)/` route group, whose layout renders `BoardShell` and the one bottom bar, `AppNav`, once. Don't render `BoardShell` or a bottom bar in a page or section layout. Auth pages and `/servant-registration` (the only screen for a roleless servant) stay outside it.
 - `AppNav` items come from the viewer's roles (`appNavItems`); a section's own pages go in that section's layout as `SectionTabs`, never as a second bottom bar. A tab must lead only to a screen the role may use (`project_spec.md` §1.5); the pages still check access and RLS is the boundary.
 - A new screen that is not a daily job is linked from More (`/more`) and listed in `AppNav`'s `also` so More stays lit on it.
@@ -254,4 +257,4 @@ Every PR that touches the items in the "non-negotiable" list must include or upd
 ---
 
 *Last updated: keep this line current — if you edit this file, update the date below.*
-**Last updated:** 2026-11-05
+**Last updated:** 2026-12-10

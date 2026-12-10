@@ -46,6 +46,7 @@ export default async function MorePage() {
           <MenuSheet heading="Season">
             <MenuRow href="/registrations" title="CISers" icon="roster" />
             {roles.has('director') && <MenuRow href="/servants" title="Servants" icon="servants" />}
+            {roles.has('director') && <MenuRow href="/servant-attendance" title="Servant attendance" icon="attendance" />}
             <MenuRow href="/admin/imports" title="Roster import" icon="import" />
             {roles.has('director') && <MenuRow href="/admin/roles" title="Roles" icon="roles" />}
           </MenuSheet>

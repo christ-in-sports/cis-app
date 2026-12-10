@@ -67,6 +67,7 @@ export default async function TodayPage() {
             <MenuRow href="/teams" title="Teams" icon="roster" />
             <MenuRow href="/sports/manage" title="Manage sports" icon="manage" domain="sport" />
             {roles.has('director') && <MenuRow href="/servants" title="Servant registrations" icon="servants" />}
+            {roles.has('director') && <MenuRow href="/servant-attendance" title="Servant attendance" icon="attendance" />}
           </MenuSheet>
         )}
         {roles.has('coach') && (

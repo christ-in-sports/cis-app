@@ -821,6 +821,103 @@ export type Database = {
         }
         Relationships: []
       }
+      servant_attendance_days: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          date: string
+          id: string
+          locked: boolean
+          season_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          date: string
+          id?: string
+          locked?: boolean
+          season_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          date?: string
+          id?: string
+          locked?: boolean
+          season_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "servant_attendance_days_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "servant_attendance_days_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      servant_attendance_records: {
+        Row: {
+          day_id: string
+          excuse: string | null
+          full_name: string
+          id: string
+          marked_at: string | null
+          marked_by: string | null
+          servant_registration_id: string | null
+          status: string
+        }
+        Insert: {
+          day_id: string
+          excuse?: string | null
+          full_name: string
+          id?: string
+          marked_at?: string | null
+          marked_by?: string | null
+          servant_registration_id?: string | null
+          status?: string
+        }
+        Update: {
+          day_id?: string
+          excuse?: string | null
+          full_name?: string
+          id?: string
+          marked_at?: string | null
+          marked_by?: string | null
+          servant_registration_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "servant_attendance_records_day_id_fkey"
+            columns: ["day_id"]
+            isOneToOne: false
+            referencedRelation: "servant_attendance_days"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "servant_attendance_records_marked_by_fkey"
+            columns: ["marked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "servant_attendance_records_servant_registration_id_fkey"
+            columns: ["servant_registration_id"]
+            isOneToOne: false
+            referencedRelation: "servant_registrations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       servant_registrations: {
         Row: {
           ambassadors_other: string | null
@@ -1226,6 +1323,14 @@ export type Database = {
         }[]
       }
       start_new_season: { Args: { p_name: string }; Returns: string }
+      create_servant_attendance_day: {
+        Args: { p_date: string }
+        Returns: string
+      }
+      refresh_servant_attendance_roster: {
+        Args: { p_day: string }
+        Returns: number
+      }
       submit_servant_registration: { Args: { p: Json }; Returns: boolean }
     }
     Enums: {
