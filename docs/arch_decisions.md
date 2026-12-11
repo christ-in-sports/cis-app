@@ -40,7 +40,7 @@ heading followed by:
 - **Status:** Accepted
 - **Context:** Servants have season commitment registrations rather than kid registrations or team assignments. Their excuses should remain Director-only.
 - **Decision:** Use dedicated season/date days and snapshot records with Director-only RLS. Create/refresh through authenticated Director-gated RPCs; allow only status/excuse and day-lock column updates through the API. A trigger locks the day before marking, enforces identity, and stamps actor/time. Snapshot names and marks survive registration deletion through nullable links.
-- **Consequences / tradeoffs:** No change to kid attendance, registration permissions, or self-service flows. New serving servants are added through an explicit refresh. The feature requires its committed migration before deployment; it has not been applied to production.
+- **Consequences / tradeoffs:** No change to kid attendance, registration permissions, or self-service flows. New serving servants are added through an explicit refresh. The migration was applied to production as `20261211000711_servant_attendance.sql` before app deployment.
 - **Reference:** `project_spec.md` Servant attendance; product decision dated 2026-12-10.
 
 ### 2026-11-11 — Enforce the Director/Admin split in RLS and server entry points
