@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { BoardHeader } from '@/components/cis/board-shell';
 import { RegistrationColumn } from '@/components/cis/registration-frame';
 import { Sheet, SheetHeading } from '@/components/cis/sheet';
+import { secondaryButtonClasses } from '@/components/cis/button';
 import { fmtDay, embeddedOne } from '@/lib/attendance';
 import { servantAttendanceAccess } from './data';
 import { ServantDayCreator } from './servant-day-creator';
@@ -16,6 +17,11 @@ export default async function ServantAttendancePage() {
     <BoardHeader title="Servant attendance" kicker="Director" />
     <RegistrationColumn>
       <Sheet className="space-y-3 p-cis-4"><ServantDayCreator /></Sheet>
+      <Sheet className="space-y-3 p-cis-4">
+        <SheetHeading>Export attendance</SheetHeading>
+        <p>Download all saved days across seasons, including open and closed days. One row per servant per date, with their attendance status and excuse.</p>
+        <a href="/servant-attendance/export" download="servant-attendance.csv" className={secondaryButtonClasses}>Export CSV</a>
+      </Sheet>
       <Sheet className="space-y-3 p-cis-4">
         <SheetHeading>Attendance days</SheetHeading>
         {!data?.length && <p>No attendance days yet. Create one to take the roll call.</p>}
