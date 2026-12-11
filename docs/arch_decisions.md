@@ -329,3 +329,7 @@ See `project_spec.md` §2.4.
 ### 2026-12-11 — Delete servant attendance days
 
 Directors may delete an open or closed servant attendance day through an authenticated Server Action. A day-level DELETE grant with explicit Director RLS uses the existing foreign-key cascade to remove only that day’s records; individual record deletion remains unavailable. The UI confirms the date and permanent loss of marks and excuses, then returns to the days list. Servant registrations, seasons, and other days are preserved. Applied to production as `20261211003151_delete_servant_attendance_days.sql` before app deployment.
+
+### 2026-12-11 — Servant attendance CSV
+
+A Director-only authenticated GET downloads all saved servant roll-call records across seasons and open/closed days. Query the records with stable ID ordering in 500-row pages rather than embedding capped record arrays under days. Sort the resulting CSV by date then saved name; include season, date, saved name, status and excuse without registration contact details. Use the existing RLS and Papa Parse formula escaping with UTF-8 and private/no-store response headers. A database failure returns an error rather than an incomplete CSV. No schema changes are needed. Kids already have filtered current/archive summary and awards CSV exports.

@@ -67,7 +67,7 @@ The app supports **7 roles**. A person may hold more than one role simultaneousl
 | View kid attendance | ✓ | ✓ | ✓ | ✓ (own teams) | ✗ | ✗ | ✗ |
 | View own team roster | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Update kid attendance | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✗ |
-| View servant attendance and excuses | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| View/export servant attendance and excuses | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Create/delete days and mark servant attendance | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Update verse/psalm points | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ |
 | View verses & psalms | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -284,6 +284,14 @@ the roll call. Search and status filters do not narrow that bulk action. Days ca
 closed and reopened; Postgres rejects edits and roster refreshes while closed. Directors
 can delete open or closed days after confirming the date and permanent loss of that
 day’s marks and excuses. Registrations, seasons and other days are preserved.
+
+Directors can export all saved servant attendance as CSV from the days page. The
+export includes open and closed days across seasons, one row per servant per date,
+with Season, Date, Name, Status and Excuse. Rows sort by date then name ascending,
+retain Unmarked separately, and use saved names even when registrations are removed.
+The authenticated export pages through records to avoid the API row limit and escapes
+spreadsheet formulas. Kid attendance already offers filtered summary and awards CSVs
+for current and archived attendance.
 
 `servant_attendance_days` and `servant_attendance_records` have Director-only RLS.
 Authenticated users have only read access, column-limited updates, and day deletion for Directors;
