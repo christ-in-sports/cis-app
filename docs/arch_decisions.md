@@ -328,4 +328,4 @@ See `project_spec.md` §2.4.
 
 ### 2026-12-11 — Delete servant attendance days
 
-Directors may delete an open or closed servant attendance day through an authenticated Server Action. A day-level DELETE grant with explicit Director RLS uses the existing foreign-key cascade to remove only that day’s records; individual record deletion remains unavailable. The UI confirms the date and permanent loss of marks and excuses, then returns to the days list. Servant registrations, seasons, and other days are preserved. Requires `20261211002500_delete_servant_attendance_days.sql` before deployment.
+Directors may delete an open or closed servant attendance day through an authenticated Server Action. A day-level DELETE grant with explicit Director RLS uses the existing foreign-key cascade to remove only that day’s records; individual record deletion remains unavailable. The UI confirms the date and permanent loss of marks and excuses, then returns to the days list. Servant registrations, seasons, and other days are preserved. Applied to production as `20261211003151_delete_servant_attendance_days.sql` before app deployment.
