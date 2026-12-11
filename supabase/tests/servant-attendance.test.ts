@@ -37,6 +37,7 @@ it.each(['admin','program','coach','prayer','parent','kid','none'])('%s cannot r
     expect((await asUser(c, user, () => c.query('select id,excuse from servant_attendance_records'))).rows).toEqual([]);
     expect((await mark(c, user, f.record, 'on_time')).rowCount).toBe(0);
     expect((await asUser(c, user, () => c.query('update servant_attendance_days set locked=true where id=$1', [f.day]))).rowCount).toBe(0);
+    expect((await asUser(c, user, () => c.query('delete from servant_attendance_days where id=$1', [f.day]))).rowCount).toBe(0);
     await expect(asUser(c, user, () => c.query("select create_servant_attendance_day('2030-01-13')"))).rejects.toMatchObject({ code: '42501' });
     await expect(asUser(c, user, () => c.query('select refresh_servant_attendance_roster($1)', [f.day]))).rejects.toMatchObject({ code: '42501' });
   });
@@ -159,4 +160,23 @@ it('anonymous callers cannot execute the attendance RPCs or read attendance', as
     has_function_privilege('authenticated','public.guard_servant_attendance_mark()','execute') trigger,
     has_table_privilege('anon','public.servant_attendance_records','select') records`);
   expect(permissions.rows[0]).toEqual({ create_day: false, refresh: false, trigger: false, records: false });
+});
+
+it.each([false, true])('a Director can delete a day (closed=%s) without affecting registrations or another day', async (locked) => {
+  await withTx(pool, async (c) => {
+    const f = await seed(c);
+    const other = (await asUser(c, f.director, () => c.query("select create_servant_attendance_day('2030-01-13') id"))).rows[0].id;
+    await mark(c, f.director, f.record, 'excused', 'Out of town');
+    await asUser(c, f.director, () => c.query('update servant_attendance_days set locked=$1 where id=$2', [locked, f.day]));
+    expect((await asUser(c, f.director, () => c.query('delete from servant_attendance_days where id=$1 returning id', [f.day]))).rows).toEqual([{ id: f.day }]);
+    expect((await c.query('select id from servant_attendance_records where day_id=$1', [f.day])).rows).toEqual([]);
+    expect((await c.query('select status from servant_attendance_records where day_id=$1', [other])).rows).toEqual([{ status: 'unmarked' }]);
+    expect((await c.query('select id from servant_registrations where id=$1', [f.person.registration])).rowCount).toBe(1);
+    expect((await c.query('select id from seasons where id=$1', [f.season])).rowCount).toBe(1);
+    // Individual marks cannot be deleted through the API, even by Directors.
+    await expect(asUser(c, f.director, () => c.query('delete from servant_attendance_records where day_id=$1', [other]))).rejects.toMatchObject({ code: '42501' });
+  });
+});
+it('anonymous callers cannot delete days', async () => {
+  expect((await pool.query("select has_table_privilege('anon','public.servant_attendance_days','delete') allowed")).rows[0].allowed).toBe(false);
 });

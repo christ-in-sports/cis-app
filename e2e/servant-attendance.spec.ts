@@ -115,3 +115,23 @@ test('Admin cannot see servant attendance links or open either attendance page',
   await page.goto(`/servant-attendance/${dayId}`);
   await expect(page).toHaveURL(/\/$/);
 });
+
+test('Director cancels deletion, then deletes a closed day and its marks', async ({ page }) => {
+  await signIn(page, DIRECTOR);
+  await page.goto(`/servant-attendance/${dayId}`);
+  await page.getByRole('button', { name: 'Close attendance', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reopen attendance' })).toBeVisible();
+  page.once('dialog', async (dialog) => {
+    expect(dialog.message()).toContain('permanently deleted');
+    await dialog.dismiss();
+  });
+  await page.getByRole('button', { name: 'Delete attendance day', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reopen attendance' })).toBeVisible();
+  expect(await db(async (client) => (await client.query('select id from servant_attendance_days where id=$1', [dayId])).rowCount)).toBe(1);
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Delete attendance day', exact: true }).click();
+  await expect(page).toHaveURL(/\/servant-attendance$/);
+  expect(await db(async (client) => (await client.query('select id from servant_attendance_records where day_id=$1', [dayId])).rowCount)).toBe(0);
+  await page.reload();
+  expect(await db(async (client) => (await client.query('select id from servant_attendance_days where id=$1', [dayId])).rowCount)).toBe(0);
+});

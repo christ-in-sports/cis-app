@@ -6,6 +6,7 @@ import { fmtDay } from '@/lib/attendance';
 import { servantAttendanceDayId, type ServantAttendanceRecord } from '@/lib/servant-attendance';
 import { servantAttendanceAccess } from '../data';
 import { ServantRollCall } from '../servant-roll-call';
+import { DeleteServantDay } from '../delete-servant-day';
 import { LiveAttendance } from '../../attendance/live';
 
 export default async function ServantAttendanceDay({ params }: { params: Promise<{ id: string }> }) {
@@ -24,6 +25,7 @@ export default async function ServantAttendanceDay({ params }: { params: Promise
     <RegistrationColumn>
       <Link href="/servant-attendance" className="inline-flex min-h-11 items-center font-bold underline">All attendance days</Link>
       <ServantRollCall dayId={day.id} locked={day.locked} records={(records ?? []) as ServantAttendanceRecord[]} />
+      <DeleteServantDay dayId={day.id} date={day.date} />
     </RegistrationColumn>
   </>;
 }

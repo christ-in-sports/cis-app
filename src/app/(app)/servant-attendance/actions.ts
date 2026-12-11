@@ -63,3 +63,13 @@ export async function lockServantDay(dayId: string, locked: boolean) {
     if (!data?.length) throw new Error('This attendance day no longer exists.');
   });
 }
+
+export async function deleteServantDay(dayId: string) {
+  return mutate(async (db) => {
+    const id = servantAttendanceDayId.parse(dayId);
+    const { data, error } = await db.from('servant_attendance_days').delete()
+      .eq('id', id).select('id');
+    if (error) throw error;
+    if (!data?.length) throw new Error('This attendance day no longer exists.');
+  });
+}

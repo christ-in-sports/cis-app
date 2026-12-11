@@ -68,7 +68,7 @@ The app supports **7 roles**. A person may hold more than one role simultaneousl
 | View own team roster | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Update kid attendance | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✗ |
 | View servant attendance and excuses | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| Create days and mark servant attendance | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Create/delete days and mark servant attendance | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Update verse/psalm points | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ |
 | View verses & psalms | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Register kids | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ (self) |
@@ -281,10 +281,12 @@ Directors record On time, Late, Absent, or Excused. Excused requires a nonblank 
 of at most 1,000 characters; other marks clear any previous excuse. Unmarked is distinct
 from absent. Single-tap marks and a bulk action for all still-unmarked servants simplify
 the roll call. Search and status filters do not narrow that bulk action. Days can be
-closed and reopened; Postgres rejects edits and roster refreshes while closed.
+closed and reopened; Postgres rejects edits and roster refreshes while closed. Directors
+can delete open or closed days after confirming the date and permanent loss of that
+day’s marks and excuses. Registrations, seasons and other days are preserved.
 
 `servant_attendance_days` and `servant_attendance_records` have Director-only RLS.
-Authenticated users have only read access plus column-limited updates for Directors;
+Authenticated users have only read access, column-limited updates, and day deletion for Directors;
 roster creation/refresh uses authenticated, explicitly Director-gated RPCs. Database
 triggers preserve record identity, serialize marks with day locks, and stamp the actor
 and time. Attendance reads expose only the saved name, status and excuse, not the
