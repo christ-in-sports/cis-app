@@ -90,7 +90,7 @@ export function season(group: Division): SheetData[] {
       const week = counts.get(sport) ?? 0;
       counts.set(sport, week + 1);
       if (!i) rows.push(activity(760, 790, 'Get to know teams'), activity(790, 820, 'Drills / huddle'));
-      else rows.push(activity(760, 775, 'Team huddle'), activity(775, 780, 'Water and setup'));
+      else rows.push(activity(760, 775, 'Team huddle'), activity(775, 780, 'Setup'));
       const rotation = !two ? single : sport === 'Basketball' ? basketball : doubleCourt;
       const offset = week * 5 - (sport === 'Basketball' && week ? 2 : 0);
       for (let j = 0; j < (i ? 5 : 3); j++) {
