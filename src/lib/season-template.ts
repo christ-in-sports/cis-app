@@ -57,20 +57,17 @@ export function activity(start: number, end: number, title: string): Slot {
   return { start: time(start), end: time(end), activity: title, teams: ['', '', '', ''] };
 }
 
-// On two courts the two resting teams rotate every slot. Basketball has
-// eight slots for 15 distinct pairings, so one court sits out once.
-const opener = ['1234', '4562', '6135'];
-const basketball = [...opener, '1324', '1456', '23', '1536', '2546'];
-// Across three full weeks every pair meets twice.
-const doubleCourt = [
-  ...opener, '1423', '2546',
-  '1325', '5463', '6124', '1532', '3456',
-  '2136', '6541', '4235', '2613', '1564',
-];
+// Fifteen unique pairings. The first three slots match the opening basketball plan.
+const doubleCourt = ['1234', '4562', '6135', '1324', '1456', '23', '1536', '2546'];
 const single = ['12','34','56','13','25','46','15','24','36','14','26','35','16','23','45'];
 
 export function season(group: Division): SheetData[] {
   const counts = new Map<string, number>();
+  const gameWeeks = new Map<string, number>();
+  for (const [both, junior] of calendar) {
+    const sport = group === 'juniors' && junior ? junior : both;
+    gameWeeks.set(sport, (gameWeeks.get(sport) ?? 0) + 1);
+  }
   return calendar.map(([both, junior], i) => {
     const sport = group === 'juniors' && junior ? junior : both;
     const date = new Date(Date.UTC(2027, 0, 3 + i * 7)).toISOString().slice(0, 10);
@@ -91,15 +88,31 @@ export function season(group: Division): SheetData[] {
       counts.set(sport, week + 1);
       if (!i) rows.push(activity(760, 790, 'Get to know teams'), activity(790, 820, 'Drills / huddle'));
       else rows.push(activity(760, 775, 'Team huddle'), activity(775, 780, 'Setup'));
-      const rotation = !two ? single : sport === 'Basketball' ? basketball : doubleCourt;
-      const offset = week * 5 - (sport === 'Basketball' && week ? 2 : 0);
-      for (let j = 0; j < (i ? 5 : 3); j++) {
-        const start = (i ? 780 : 820) + j * 20;
-        const game = activity(start, start + 20, '');
-        const pairs = rotation[offset + j];
-        [...pairs].forEach((n, k) => { game.teams[k] = 'Team ' + n; });
+      const rotation = two ? doubleCourt : single;
+      const weeks = gameWeeks.get(sport) ?? 1;
+      let offset = Math.ceil(week * rotation.length / weeks);
+      let end = Math.ceil((week + 1) * rotation.length / weeks);
+      let gameMinutes = 20;
+      if (sport === 'Basketball') {
+        // Opening day has a one-hour game window after drills.
+        const openingSlots = two ? 3 : 6;
+        offset = week === 0 ? 0 : openingSlots;
+        end = week === 0 ? openingSlots : rotation.length;
+        gameMinutes = two ? 20 : 10;
+      } else if (sport === 'Frisbee') {
+        gameMinutes = 12;
+      }
+      const matches = rotation.slice(offset, end);
+      const firstGame = i === 0 ? 820 : 780;
+      for (const [index, pairs] of matches.entries()) {
+        const start = firstGame + index * gameMinutes;
+        const game = activity(start, start + gameMinutes, '');
+        [...pairs].forEach((team, position) => { game.teams[position] = 'Team ' + team; });
         rows.push(game);
       }
+      const afterGames = firstGame + matches.length * gameMinutes;
+      if (afterGames < 880) rows.push(activity(afterGames, 880, 'Team practice'));
+
     }
     rows.push(activity(880, 885, 'Pray and chant'));
     return plan;

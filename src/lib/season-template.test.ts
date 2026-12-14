@@ -11,9 +11,12 @@ it.each(['juniors','ambassadors'] as const)('covers the full 2027 %s calendar wi
     expect(plan.rows[0].start).toBe('12:30');
     expect(plan.rows.at(-1)?.end).toBe('14:45');
     const minutes = (v: string) => +v.slice(0,2)*60 + +v.slice(3);
+    let gameMinutes = 20;
+    if (plan.sport === 'Frisbee') gameMinutes = 12;
+    if (group === 'ambassadors' && plan.sport === 'Basketball') gameMinutes = 10;
     plan.rows.forEach((row,i) => {
       if (i) expect(row.start).toBe(plan.rows[i-1].end);
-      if (row.teams.some(Boolean)) expect(minutes(row.end)-minutes(row.start)).toBe(20);
+      if (row.teams.some(Boolean)) expect(minutes(row.end)-minutes(row.start)).toBe(gameMinutes);
     });
     expect(plan.courts).toHaveLength(group === 'juniors' ? plan.sport === 'Frisbee' ? 1 : 2 : plan.sport === 'Dodgeball' ? 2 : 1);
   }
@@ -53,19 +56,20 @@ it('allows a team to return after sitting out or taking a break', () => {
   expect(sheet.safeParse(plan).success).toBe(true);
 });
 
-it('preserves all 15 matchups in Juniors basketball and twice each in Chairball', () => {
-  for (const sport of ['Basketball', 'Chairball']) {
-    const pairs = new Map<string, number>();
-    for (const week of season('juniors').filter(w => w.sport === sport)) {
-      for (const { teams } of week.rows) {
-        for (const i of [0, 2]) {
-          if (!teams[i]) continue;
-          const key = teams.slice(i, i + 2).sort().join('/');
-          pairs.set(key, (pairs.get(key) ?? 0) + 1);
-        }
+it.each(['juniors', 'ambassadors'] as const)('schedules every team against all five opponents once in each %s sport', group => {
+  const sports = new Map<string, string[]>();
+  for (const { sport, rows } of season(group)) {
+    for (const { teams } of rows) {
+      for (const index of [0, 2]) {
+        if (!teams[index]) continue;
+        const games = sports.get(sport) ?? [];
+        games.push(teams.slice(index, index + 2).sort().join('/'));
+        sports.set(sport, games);
       }
     }
-    expect(pairs.size).toBe(15);
-    expect(new Set(pairs.values())).toEqual(new Set([sport === 'Basketball' ? 1 : 2]));
   }
+  expect(sports.size).toBe(6);
+  const teams = Array.from({ length: 6 }, (_, index) => 'Team ' + (index + 1));
+  const expected = teams.flatMap((home, index) => teams.slice(index + 1).map(away => home + '/' + away));
+  for (const games of sports.values()) expect(games.sort()).toEqual(expected.sort());
 });
