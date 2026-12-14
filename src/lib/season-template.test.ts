@@ -34,3 +34,38 @@ it('refuses conflicting courts and overlapping times', () => {
   p.rows[3].start = '13:39';
   expect(sheet.safeParse(p).success).toBe(false);
 });
+
+it('rejects a third consecutive game across courts even with different capitalization', () => {
+  const plan = season('juniors')[0];
+  plan.rows[5].teams[0] = ' team 4 ';
+  expect(sheet.safeParse(plan).error?.issues[0].message).toMatch(/Row 6.*team 4.*rest/);
+});
+
+it('allows a team to return after sitting out or taking a break', () => {
+  const plan = season('ambassadors')[2];
+  const games = plan.rows.slice(3, 8);
+  for (const game of games) game.teams = ['Eagles', 'Tigers', '', ''];
+  expect(sheet.safeParse(plan).success).toBe(false);
+  games[2].teams = ['Lions', 'Falcons', '', ''];
+  expect(sheet.safeParse(plan).success).toBe(true);
+  games[2].teams = ['', '', '', ''];
+  games[2].activity = 'Water break';
+  expect(sheet.safeParse(plan).success).toBe(true);
+});
+
+it('preserves all 15 matchups in Juniors basketball and twice each in Chairball', () => {
+  for (const sport of ['Basketball', 'Chairball']) {
+    const pairs = new Map<string, number>();
+    for (const week of season('juniors').filter(w => w.sport === sport)) {
+      for (const { teams } of week.rows) {
+        for (const i of [0, 2]) {
+          if (!teams[i]) continue;
+          const key = teams.slice(i, i + 2).sort().join('/');
+          pairs.set(key, (pairs.get(key) ?? 0) + 1);
+        }
+      }
+    }
+    expect(pairs.size).toBe(15);
+    expect(new Set(pairs.values())).toEqual(new Set([sport === 'Basketball' ? 1 : 2]));
+  }
+});

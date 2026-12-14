@@ -113,7 +113,7 @@ export function Workbook({ saved, edit, initial }: { saved: Saved[]; edit: boole
         </div>
       </details>}
       {!plan.rows.length && <p>No activities scheduled.</p>}
-      {edit && <p className="text-cis-sm text-cis-ink-muted">Tap any cell to edit. Tab moves across and Enter moves down. Scroll across for all courts and row options. Each pair plays against each other.</p>}
+      {edit && <p className="text-cis-sm text-cis-ink-muted">Tap any cell to edit. Tab moves across and Enter moves down. Scroll across for all courts and row options. Teams can play up to two games in a row across all courts.</p>}
       <datalist id="team-options">{[1,2,3,4,5,6].map(n => <option key={n} value={'Team ' + n} />)}</datalist>
       {!!plan.rows.length && <div className="overflow-x-auto">
         <table className="w-full table-fixed text-center text-cis-sm" style={{ minWidth: two ? 590 : 430 }} onKeyDown={e => {

@@ -9,11 +9,16 @@ const slot = z.object({
   teams: z.tuple([text, text, text, text]),
 });
 export type Slot = z.infer<typeof slot>;
-export const sheet = z.object({
+export const storedSheet = z.object({
   date: z.iso.date(), sport: text.trim().min(1, 'Enter a sport or event.'),
   courts: z.array(text.trim().min(1, 'Name each court.')).min(1).max(2),
   rows: z.array(slot).max(40),
-}).superRefine(({ rows, courts }, ctx) => {
+});
+
+// Keep previously saved weeks readable so staff can correct old rotations.
+export const sheet = storedSheet.superRefine(({ rows, courts }, ctx) => {
+  let previous = new Set<string>();
+  let twoBack = new Set<string>();
   const issue = (message: string) => ctx.addIssue({ code: 'custom', message });
   if (new Set(courts.map(c => c.toLowerCase())).size !== courts.length) issue('Use different court names.');
   rows.forEach(({ start, end, teams, activity }, i) => {
@@ -24,6 +29,10 @@ export const sheet = z.object({
     if (playing.length && activity.trim()) issue(prefix + 'use an activity or games in a row.');
     if (!playing.length && !activity.trim()) issue(prefix + 'enter an activity or matchup.');
     if (playing.length !== new Set(playing).size) issue(prefix + 'a team can only play once at a time.');
+    const third = names.findIndex(name => name && previous.has(name) && twoBack.has(name));
+    if (third !== -1) issue(prefix + teams[third].trim() + ' needs a rest after two games in a row.');
+    twoBack = previous;
+    previous = new Set(playing);
     if (Boolean(names[0]) !== Boolean(names[1]) || Boolean(names[2]) !== Boolean(names[3])) issue(prefix + 'enter both teams for each game.');
     if (courts.length === 1 && (names[2] || names[3])) issue(prefix + 'clear the second court first.');
   });
@@ -48,9 +57,16 @@ export function activity(start: number, end: number, title: string): Slot {
   return { start: time(start), end: time(end), activity: title, teams: ['', '', '', ''] };
 }
 
-// Each three-slot set gives all six teams two games. The opening set matches the example.
+// On two courts the two resting teams rotate every slot. Basketball has
+// eight slots for 15 distinct pairings, so one court sits out once.
 const opener = ['1234', '4562', '6135'];
-const remaining = ['1325', '1456', '1523', '2436', '46'];
+const basketball = [...opener, '1324', '1456', '23', '1536', '2546'];
+// Across three full weeks every pair meets twice.
+const doubleCourt = [
+  ...opener, '1423', '2546',
+  '1325', '5463', '6124', '1532', '3456',
+  '2136', '6541', '4235', '2613', '1564',
+];
 const single = ['12','34','56','13','25','46','15','24','36','14','26','35','16','23','45'];
 
 export function season(group: Division): SheetData[] {
@@ -75,11 +91,12 @@ export function season(group: Division): SheetData[] {
       counts.set(sport, week + 1);
       if (!i) rows.push(activity(760, 790, 'Get to know teams'), activity(790, 820, 'Drills / huddle'));
       else rows.push(activity(760, 775, 'Team huddle'), activity(775, 780, 'Water and setup'));
+      const rotation = !two ? single : sport === 'Basketball' ? basketball : doubleCourt;
       const offset = week * 5 - (sport === 'Basketball' && week ? 2 : 0);
       for (let j = 0; j < (i ? 5 : 3); j++) {
         const start = (i ? 780 : 820) + j * 20;
         const game = activity(start, start + 20, '');
-        const pairs = two ? [...opener, ...remaining][(offset + j) % 8] : single[(offset + j) % 15];
+        const pairs = rotation[offset + j];
         [...pairs].forEach((n, k) => { game.teams[k] = 'Team ' + n; });
         rows.push(game);
       }
