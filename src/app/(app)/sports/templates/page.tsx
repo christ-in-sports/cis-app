@@ -12,7 +12,7 @@ export default async function Templates({ searchParams }: { searchParams: Promis
   if (error) throw new Error('Could not load the season templates.');
   const saved = data.map(row => ({ ...row, plan: storedSheet.parse(row.plan) }));
   return <>
-    <BoardHeader sport kicker="2027 season" title="Season templates" />
+    <BoardHeader sport title="Season templates" />
     <Workbook saved={saved} edit={edit} initial={division.catch('juniors').parse((await searchParams).division)} />
   </>;
 }
