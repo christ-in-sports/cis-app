@@ -1,0 +1,63 @@
+name: Database backup
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+      timezone: 'America/Los_Angeles'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: production-database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_DATABASE_BACKUP == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production-backup
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare backup tools
+        run: docker pull postgres:17
+
+      - name: Dump and verify database archive
+        env:
+          PGDATABASE: ${{ secrets.BACKUP_DATABASE_URL }}
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          set -euo pipefail
+          : "${PGDATABASE:?Configure BACKUP_DATABASE_URL}"
+          backup_dir="$RUNNER_TEMP/cis-backup"
+          mkdir -m 700 "$backup_dir"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e PGDATABASE -e PGSSLMODE -e PGCONNECT_TIMEOUT \
+            -v "$backup_dir:/backup" \
+            -v "$PWD/scripts/dump-database.sh:/dump-database.sh:ro" \
+            postgres:17 bash /dump-database.sh /backup/database.dump
+
+      - uses: aws-actions/configure-aws-credentials@cabfdba3510de1431bac9dba27511d97497fc100 # v5
+        with:
+          role-to-assume: ${{ vars.BACKUP_AWS_ROLE_ARN }}
+          aws-region: ${{ vars.BACKUP_AWS_REGION }}
+
+      - name: Upload to private backup bucket
+        env:
+          BACKUP_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+        run: |
+          set -euo pipefail
+          : "${BACKUP_BUCKET:?Configure BACKUP_S3_BUCKET}"
+          backup_date=$(date -u +%Y-%m-%d)
+          aws s3 cp "$RUNNER_TEMP/cis-backup/database.dump" \
+            "s3://$BACKUP_BUCKET/cis-db/$backup_date/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.dump" \
+            --sse AES256 --checksum-algorithm SHA256 --only-show-errors
+
+      - name: Remove local archive
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/cis-backup"
