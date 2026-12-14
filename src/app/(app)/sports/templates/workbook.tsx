@@ -6,6 +6,7 @@ import { PrimaryButton, SecondaryButton } from '@/components/cis/button';
 import { DIVISION_NAME, formatShortDate, formatClockMeridiem } from '@/lib/competition/labels';
 import { season, sheet, activity, type Division, type SheetData, type Slot } from '@/lib/season-template';
 import { saveWeek } from './actions';
+import { ScreenshotView } from './screenshot-view';
 
 const defaults = { juniors: season('juniors'), ambassadors: season('ambassadors') };
 type Saved = { division: string; week: number; plan: SheetData; revision: string };
@@ -91,7 +92,10 @@ export function Workbook({ saved, edit, initial }: { saved: Saved[]; edit: boole
       </div>
     </Sheet>
     <Sheet className="space-y-3 p-3">
-      <SheetHeading>{DIVISION_NAME[group]} · Week {index + 1}</SheetHeading>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SheetHeading>{DIVISION_NAME[group]} · Week {index + 1}</SheetHeading>
+        <ScreenshotView plan={plan} division={group} week={index + 1} />
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Date">{props => <TextInput {...props} type="date" readOnly={!edit} value={plan.date} onChange={e => change({ date: e.target.value })} />}</Field>
         <Field label="Sport or event">{props => <TextInput {...props} readOnly={!edit} value={plan.sport} onChange={e => change({ sport: e.target.value })} />}</Field>

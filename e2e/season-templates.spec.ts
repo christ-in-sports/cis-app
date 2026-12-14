@@ -49,6 +49,19 @@ test('Program saves a week that a Director can reopen without changing the other
     await page.getByRole('button',{name:'Save week'}).click();
     await expect(page.getByRole('alert').filter({ hasText: 'only play once' })).toContainText('only play once');
     await page.getByLabel('Row 4 Court 2 home').fill('Eagles');
+    await page.getByRole('button', { name: 'Screenshot view' }).click();
+    const view = page.getByRole('dialog', { name: 'Basketball' });
+    await expect(view.getByText('Juniors · Week 1')).toBeVisible();
+    await expect(view.getByText('Sunday, Jan 3, 2027')).toBeVisible();
+    await expect(view.getByRole('columnheader', { name: 'Court 2' })).toBeVisible();
+    await expect(view.getByText('Eagles vs Team 4')).toBeVisible();
+    const fits = await view.evaluate(element => {
+      const schedule = element.querySelector('article')!;
+      return element.scrollWidth <= element.clientWidth && schedule.getBoundingClientRect().bottom <= element.clientHeight;
+    });
+    expect(fits).toBe(true);
+    await view.getByRole('button', { name: 'Back to templates' }).click();
+    await expect(page.getByLabel('Row 4 Court 2 home')).toHaveValue('Eagles');
     await page.getByRole('button',{name:'Save week'}).click();
     await expect(page.getByText('Week saved.')).toBeVisible();
     await page.context().clearCookies();
