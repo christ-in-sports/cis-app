@@ -4,7 +4,7 @@ import { SportsNav } from '@/components/cis/sports-nav';
 
 import { redirectIfRoleless } from '@/lib/auth/servant-gate';
 
-import { getAccess } from './data';
+import { getMyRoles } from '@/lib/auth/roles';
 import { LiveRefresh } from './live';
 
 /**
@@ -17,11 +17,12 @@ import { LiveRefresh } from './live';
  */
 export default async function SportsLayout({ children }: { children: ReactNode }) {
   await redirectIfRoleless();
-  const { hasRole } = await getAccess();
+  const { roles } = await getMyRoles();
+  const manages = roles.has('director') || roles.has('program') || roles.has('admin');
   return (
     <>
       <LiveRefresh />
-      <SportsNav canManage={hasRole} />
+      <SportsNav canManage={manages} templates={manages || roles.has('coach') || roles.has('prayer')} />
       <div className="cis-sport-scope">{children}</div>
     </>
   );

@@ -53,6 +53,8 @@ The app supports **7 roles**. A person may hold more than one role simultaneousl
 |---|---|---|---|---|---|---|---|
 | View season calendar | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ |
 | Update season calendar | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ |
+| View season templates | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ |
+| Edit season templates | ✓ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ |
 | View sports standings | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Update sports standings | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ |
 | View spiritual standings | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -268,6 +270,12 @@ current-season roster regardless of page filters and table sort, ordered by divi
 (Juniors before Ambassadors), numeric grade ascending, then first name and last name
 ascending. The download keeps the existing roster columns and identifies the division
 choice in its filename.
+
+### 2027 season templates
+
+Sports → Templates and More open the weekly planner for staff. The 21 Sundays from January 3 through May 23 include five weeks off, Juniors’ preseason volleyball and soccer, and a tentative awards day. Directors and Program can edit each division independently, copy a week, or restore defaults. The default two playing areas for Juniors become one for Frisbee. Ambassadors use one except for two in Dodgeball. Six placeholder teams play 20-minute games.
+
+The 2027 template is independent of fixtures, results and active season selection. Shared edits are saved per division and week in season_templates with revision checks. A blank week is allowed. Times must be ordered and a team cannot appear twice in one slot.
 
 ### Servant attendance
 
