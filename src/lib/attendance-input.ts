@@ -1,4 +1,4 @@
-import { TEAM_COLORS } from './team-colors';
+import { TEAM_COLOR_PATTERN } from './team-colors';
 import { z } from 'zod';
 
 export const attendanceStatus = z.enum(['unmarked', 'present', 'absent', 'late', 'excused']);
@@ -17,6 +17,6 @@ export const teamInput = z.object({
 export const renameTeamInput = z.object({
   teamId: z.uuid(),
   name: teamInput.shape.name,
-  color: z.enum(TEAM_COLORS.map(({ value }) => value)).nullable().optional(),
+  color: z.string().regex(TEAM_COLOR_PATTERN, 'Choose a valid color').toLowerCase().nullable().optional(),
 });
 export const assignmentInput = z.object({ ids: z.array(z.uuid()).min(1).max(500), teamId: z.uuid().nullable() });

@@ -24,7 +24,7 @@ export async function createTeam(input: unknown) {
     const v = teamInput.parse(input);
     const season = await currentTeamSeason(supabase);
     if (!season) throw new Error('Set up a current season before creating a team.');
-    const { error } = await supabase.from('ministry_teams').insert({ name: v.name, division: v.division, season_id: season.id });
+    const { error } = await supabase.from('ministry_teams').insert({ name: v.name, color: null, division: v.division, season_id: season.id });
     if (error?.code === '23505') throw new Error('A current team with that name already exists in this division.');
     if (error) throw new Error(error.message);
   });

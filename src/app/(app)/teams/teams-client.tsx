@@ -1,7 +1,7 @@
 'use client';
 
 import { TeamName } from '@/components/cis/team-name';
-import { TEAM_COLORS } from '@/lib/team-colors';
+import { TeamColorPicker } from './team-color-picker';
 import { useState, useTransition } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { type RosterKid, type MinistryTeam, DIVISION_SHORT, fmtDay } from '@/lib/attendance';
@@ -86,11 +86,7 @@ export default function TeamsClient({ archived, teams, kids, coaches, links }: {
             run(() => renameTeam({ teamId: team.id, name, color }), 'Team saved.');
           }}>
             <Field label={`Team name for ${team.name}`}>{(props) => <TextInput {...props} name="name" defaultValue={team.name} required maxLength={80} />}</Field>
-            <Field label="Color">{(props) => <SelectInput {...props} name="color"
-              defaultValue={TEAM_COLORS.some(option => option.value === team.color) ? team.color! : ''}>
-              <option value="">Default</option>
-              {TEAM_COLORS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </SelectInput>}</Field>
+            <TeamColorPicker key={team.color ?? 'default'} name={team.name} savedColor={team.color} />
             <div className="flex flex-wrap gap-3">
               <SecondaryButton type="submit" disabled={pending}>Save team</SecondaryButton>
               <DangerButton type="button" disabled={pending} onClick={() => {
