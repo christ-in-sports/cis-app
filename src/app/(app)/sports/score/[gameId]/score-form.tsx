@@ -13,6 +13,7 @@
  * kept for scores.
  */
 
+import { TeamName } from '@/components/cis/team-name';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -105,6 +106,10 @@ export function ScoreForm(props: ScoreFormProps) {
   const [confirmingClear, setConfirmingClear] = useState(false);
 
   const teamName = (id: string | null) => props.teams.find((t) => t.id === id)?.name ?? 'Unknown team';
+  const colors = {
+    home: props.teams.find(team => team.id === game.home_team_id)?.color,
+    away: props.teams.find(team => team.id === game.away_team_id)?.color,
+  };
   const names = { home: teamName(game.home_team_id), away: teamName(game.away_team_id) };
 
   const totals = entryTotals(sport, details, settings);
@@ -168,7 +173,7 @@ export function ScoreForm(props: ScoreFormProps) {
         <div className="py-3.5">
           <div className="text-cis-xs font-bold text-cis-ink-muted">This result will be removed</div>
           <div className="pt-1 font-cis-display text-cis-xl leading-[1.2]">
-            {names.home} {saved.home_total} – {saved.away_total} {names.away}
+            <TeamName name={names.home} color={colors.home} /> {saved.home_total} – {saved.away_total} <TeamName name={names.away} color={colors.away} />
           </div>
         </div>
         <div className="border-t-2 border-dashed border-cis-rule py-3.5">
@@ -209,7 +214,7 @@ export function ScoreForm(props: ScoreFormProps) {
     body = (['home', 'away'] as const).map((side, i) => (
       <div key={side} className={i === 0 ? 'pb-[18px] pt-4' : 'border-t-2 border-dashed border-cis-rule pb-1.5 pt-4'}>
         <div className="flex items-baseline justify-between">
-          <div className="font-cis-display text-cis-display-md leading-[1.1]">{names[side]}</div>
+          <div className="font-cis-display text-cis-display-md leading-[1.1]"><TeamName name={names[side]} color={colors[side]} /></div>
           <div className="text-cis-xs font-bold text-cis-ink-muted">{side === 'home' ? 'Home' : 'Away'}</div>
         </div>
         {sport === 'soccer' ? (
@@ -250,14 +255,14 @@ export function ScoreForm(props: ScoreFormProps) {
     const active = Math.min(activeSet, needed - 1);
     body = (
       <>
-        <SeriesTotal totals={totals} names={names} noun="sets won" />
+        <SeriesTotal totals={totals} names={names} colors={colors} noun="sets won" />
         <SetTable sets={d.sets} needed={needed} active={active} names={names} onSelect={setActiveSet} />
         <div className="mt-3.5 border-t-2 border-dashed border-cis-rule" />
         <SheetHeading className="pb-2 pt-3.5">Set {active + 1} points</SheetHeading>
         <div className="flex gap-2.5">
           {(['home', 'away'] as const).map((side) => (
             <div key={side} className="flex-1 text-center">
-              <div className="text-cis-xs font-bold text-cis-ink-muted">{names[side]}</div>
+              <div className="text-cis-xs font-bold text-cis-ink-muted"><TeamName name={names[side]} color={colors[side]} /></div>
               <ScoreStepper
                 size="md"
                 value={d.sets[active][side]}
@@ -290,7 +295,7 @@ export function ScoreForm(props: ScoreFormProps) {
     const needed = neededCount(roundWinners(d));
     body = (
       <>
-        <SeriesTotal totals={totals} names={names} noun="rounds won" />
+        <SeriesTotal totals={totals} names={names} colors={colors} noun="rounds won" />
         <RoundWinnerPicker
           rounds={d.rounds}
           needed={needed}
@@ -407,17 +412,19 @@ export function ScoreForm(props: ScoreFormProps) {
 
 /** "2 – 1" with its noun underneath: the running total for volleyball and dodgeball. */
 function SeriesTotal({
+  colors,
   totals,
   names,
   noun,
 }: {
   totals: { home: number; away: number } | null;
   names: { home: string; away: string };
+  colors: { home?: string | null; away?: string | null };
   noun: string;
 }) {
   return (
     <div className="flex items-center justify-between py-3.5">
-      <div className="flex-1 text-center font-cis-display text-cis-xl leading-[1.1]">{names.home}</div>
+      <div className="flex-1 text-center font-cis-display text-cis-xl leading-[1.1]"><TeamName name={names.home} color={colors.home} /></div>
       <div className="shrink-0 text-center">
         <div className="flex items-center justify-center gap-3.5">
           <ScoreNumber value={totals?.home ?? 0} size="md" />
@@ -426,7 +433,7 @@ function SeriesTotal({
         </div>
         <div className="text-cis-xs font-bold text-cis-ink-muted">{noun}</div>
       </div>
-      <div className="flex-1 text-center font-cis-display text-cis-xl leading-[1.1]">{names.away}</div>
+      <div className="flex-1 text-center font-cis-display text-cis-xl leading-[1.1]"><TeamName name={names.away} color={colors.away} /></div>
     </div>
   );
 }

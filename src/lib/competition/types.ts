@@ -20,6 +20,7 @@ export interface TeamRecord {
   active: boolean;
   id: string;
   name: string;
+  color?: string | null;
   division: Division;
 }
 

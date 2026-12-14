@@ -18,6 +18,7 @@
  * headers are plain text, because a sort would have nothing to say.
  */
 
+import { TeamName } from '@/components/cis/team-name';
 import { useState } from 'react';
 
 import { Chip } from '@/components/cis/chip';
@@ -135,7 +136,7 @@ export function StandingsTable({
                 {started ? row.rank : '–'}
               </td>
               <td className="py-[9px] pl-1.5 text-left align-middle text-cis-md font-extrabold">
-                <span className="block truncate">{row.name}</span>
+                <span className="block truncate"><TeamName name={row.name} color={row.color} /></span>
                 {yours ? (
                   <Chip variant="tint" size="s" className="mt-[3px]">
                     Your team

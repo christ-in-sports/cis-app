@@ -55,7 +55,7 @@ it.each(['admin', 'program'])('%s creates a shared team in the current season an
   expect(await mutations[0]()).toEqual({ ok: true });
   expect(query.eq).toHaveBeenCalledWith('is_current', true);
   expect(from).toHaveBeenCalledWith('ministry_teams');
-  expect(query.insert).toHaveBeenCalledWith({ name: 'Lions', division: 'juniors', season_id: season.id });
+  expect(query.insert).toHaveBeenCalledWith({ name: 'Lions', color: null, division: 'juniors', season_id: season.id });
   for (const path of ['/teams', '/attendance', '/sports']) expect(revalidatePath).toHaveBeenCalledWith(path, 'layout');
 });
 

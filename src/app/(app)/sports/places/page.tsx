@@ -1,3 +1,4 @@
+import { TeamName } from '@/components/cis/team-name';
 import Link from 'next/link';
 
 import { BoardHeader } from '@/components/cis/board-shell';
@@ -132,7 +133,7 @@ export default async function PlacesPage({
                     <sup className="ml-px align-top font-cis-body text-cis-xs font-extrabold text-cis-ink-muted">{suffix}</sup>
                   </th>
                   <td className="py-3 align-middle">
-                    <div className="font-cis-display text-cis-xl leading-[1.1]">{row.team}</div>
+                    <div className="font-cis-display text-cis-xl leading-[1.1]"><TeamName name={row.team} color={row.color} /></div>
                     {row.how ? <div className="mt-[3px] text-cis-xs font-bold text-cis-ink-muted">{row.how}</div> : null}
                   </td>
                 </tr>

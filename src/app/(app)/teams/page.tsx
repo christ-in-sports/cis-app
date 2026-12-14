@@ -14,7 +14,7 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
   const seasonId = season?.id;
   if (!seasonId && !archived) return <><SportsNav canManage /><BoardHeader title="Teams" /><AttendanceSheet>Set up a current season before creating teams.</AttendanceSheet></>;
   const loadTeams = async (): Promise<MinistryTeam[]> => {
-    let query = supabase.from('ministry_teams').select('id, name, division, active, archived_at');
+    let query = supabase.from('ministry_teams').select('id, name, color, division, active, archived_at');
     query = archived ? query.not('archived_at', 'is', null).order('archived_at', { ascending: false }) : query.eq('season_id', seasonId).eq('active', true);
     const { data, error } = await query.order('name');
     if (error) throw new Error('Could not load teams.');

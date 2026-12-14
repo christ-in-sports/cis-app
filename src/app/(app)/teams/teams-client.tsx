@@ -1,5 +1,7 @@
 'use client';
 
+import { TeamName } from '@/components/cis/team-name';
+import { TeamColorPicker } from './team-color-picker';
 import { useState, useTransition } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { type RosterKid, type MinistryTeam, DIVISION_SHORT, fmtDay } from '@/lib/attendance';
@@ -66,7 +68,7 @@ export default function TeamsClient({ archived, teams, kids, coaches, links }: {
       <SheetHeading>{DIVISION_SHORT[division]} teams</SheetHeading>
       {!inDivision.length && <p>{archived ? 'No archived teams in this division.' : 'No teams yet. Create one above, then assign kids below.'}</p>}
       {inDivision.map((team) => <section key={team.id} className="border-b border-cis-rule py-4 last:border-0">
-        <h3 className="font-cis-display text-cis-lg">{team.name}</h3>
+        <h3 className="font-cis-display text-cis-lg"><TeamName name={team.name} color={team.color} /></h3>
         {team.archived_at && <p className="text-cis-sm text-cis-ink-muted">Archived {fmtDay(team.archived_at.slice(0, 10))}</p>}
         <p className="py-2 text-cis-sm text-cis-ink-muted">{kids.filter((k) => k.team_id === team.id).length} kids · {links.filter((l) => l.team_id === team.id).length} coaches</p>
         {archived ? <>
@@ -78,12 +80,15 @@ export default function TeamsClient({ archived, teams, kids, coaches, links }: {
         <details><summary className="min-h-12 cursor-pointer py-3 font-bold">Edit team</summary>
           <form className="space-y-3" onSubmit={(event) => {
             event.preventDefault();
-            const name = new FormData(event.currentTarget).get('name');
-            run(() => renameTeam({ teamId: team.id, name }), 'Team renamed.');
+            const data = new FormData(event.currentTarget);
+            const name = data.get('name');
+            const color = data.get('color') || null;
+            run(() => renameTeam({ teamId: team.id, name, color }), 'Team saved.');
           }}>
             <Field label={`Team name for ${team.name}`}>{(props) => <TextInput {...props} name="name" defaultValue={team.name} required maxLength={80} />}</Field>
+            <TeamColorPicker key={team.color ?? 'default'} name={team.name} savedColor={team.color} />
             <div className="flex flex-wrap gap-3">
-              <SecondaryButton type="submit" disabled={pending}>Save team name</SecondaryButton>
+              <SecondaryButton type="submit" disabled={pending}>Save team</SecondaryButton>
               <DangerButton type="button" disabled={pending} onClick={() => {
                 if (window.confirm(`Delete ${team.name}? Kids will be unassigned and coach assignments removed. Attendance marks and existing sports games and scores will be kept.`)) run(() => deleteTeam(team.id), 'Team deleted. Kids are ready to assign to another team.');
               }}>Delete team</DangerButton>

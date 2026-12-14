@@ -1,5 +1,6 @@
 'use client';
 
+import { TeamName } from '@/components/cis/team-name';
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { Field, FieldError, SelectInput, TextInput } from './form';
@@ -13,8 +14,8 @@ export const ATTENDANCE_LABELS: Record<AttStatus, string> = {
 
 /** A row saves one mark at a time and shows success only after the server saves.
  * Draft notes stay local while refreshed marks from other coaches arrive. */
-export function AttendanceRow({ record, kid, teamName, disabled, save, qrHref }: {
-  record: AttendanceRecord; kid: RosterKid; teamName: string; disabled: boolean;
+export function AttendanceRow({ record, kid, teamName, teamColor, disabled, save, qrHref }: {
+  record: AttendanceRecord; kid: RosterKid; teamName: string; teamColor?: string | null; disabled: boolean;
   qrHref?: string;
   save: (status: AttStatus, note?: string) => Promise<{ ok: true } | { ok: false; error: string }>;
 }) {
@@ -36,7 +37,7 @@ export function AttendanceRow({ record, kid, teamName, disabled, save, qrHref }:
         {/* A face to match to the name: coaches mark attendance by looking at the kids in front of them. */}
         <KidAvatar size="md" firstName={kid.first_name} lastName={kid.last_name} photo={kid.photo} />
         <div className="min-w-0"><p className="text-cis-md font-bold">{kid.first_name} {kid.last_name}</p>
-          <p className="text-cis-sm text-cis-ink-muted">Grade {kid.grade} · {teamName}</p></div>
+          <p className="text-cis-sm text-cis-ink-muted">Grade {kid.grade} · <TeamName name={teamName} color={teamColor} /></p></div>
       </div>
       <span className={record.status === 'present' ? 'rounded-cis-chip bg-cis-action px-3 py-2 font-bold text-cis-ink-on-action' : 'py-2 font-bold'}>{ATTENDANCE_LABELS[record.status]}</span>
     </div>
