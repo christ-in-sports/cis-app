@@ -37,9 +37,11 @@ function carry(href: string, params: URLSearchParams): string {
   return text ? `${href}?${text}` : href;
 }
 
-export function SportsNav({ canManage }: { canManage: boolean }) {
+export function SportsNav({ canManage, templates }: { canManage: boolean; templates?: boolean }) {
   const params = useSearchParams();
-  const items = (canManage ? [...ITEMS, { href: '/teams', label: 'Teams' }, MANAGE] : ITEMS).map((item) => ({
+  const pages = [...ITEMS];
+  if (templates) pages.splice(2, 0, { href: '/sports/templates', label: 'Templates' });
+  const items = (canManage ? [...pages, { href: '/teams', label: 'Teams' }, MANAGE] : pages).map((item) => ({
     ...item,
     // The link carries the viewer's division and sport; `href` stays the plain
     // path so `SectionTabs` still matches the current page against it.

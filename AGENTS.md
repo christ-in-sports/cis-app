@@ -233,6 +233,8 @@ Every PR that touches the items in the "non-negotiable" list must include or upd
 
 ## 9. App shell and navigation
 
+- Sports → Templates is a separate 2027 planning workbook. Directors and Program edit, Admin/Coach/Prayer read. Save one week and division at a time with revision checks. Keep edits independent of fixtures and standings.
+
 - `/servant-attendance` is Director-only. Its separate season/date days snapshot serving servant registrations; refresh only adds missing entries. On time, Late, Absent, Excused and Unmarked stay distinct. Excused requires a reason; changing to another status clears it. Postgres stamps the actor/time and blocks marking/refreshing closed days. The bulk On time action changes only unmarked records across the full day, independent of filters. Directors may delete open or closed days after confirmation naming the date and permanent loss of marks/excuses; use the authenticated action and day FK cascade, preserving registrations and other days. The Director-only CSV export includes all saved days across seasons, pages records to avoid the API row cap, and preserves distinct Unmarked and Excused values with saved reasons. Never widen `servant_registrations` access or give servants self-service attendance access.
 
 
@@ -257,4 +259,4 @@ Every PR that touches the items in the "non-negotiable" list must include or upd
 ---
 
 *Last updated: keep this line current — if you edit this file, update the date below.*
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-14

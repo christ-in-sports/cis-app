@@ -1,0 +1,80 @@
+import { test, expect, type Page } from '@playwright/test';
+import { Client } from 'pg';
+
+const DB_URL = process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const AUTH_URL = process.env.SUPABASE_AUTH_URL ?? 'http://127.0.0.1:54321';
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ??
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU';
+const DIRECTOR = 'e2e-template-director@local.test';
+const PROGRAM = 'e2e-template-program@local.test';
+const PASSWORD = 'localdevpassword123';
+const ids: string[] = [];
+
+async function db<T>(fn: (client: Client) => Promise<T>) {
+  if (!['127.0.0.1','localhost','::1'].includes(new URL(DB_URL).hostname)) throw new Error('Template E2E only runs against a local database.');
+  const client = new Client({ connectionString: DB_URL });
+  await client.connect();
+  try { return await fn(client); } finally { await client.end(); }
+}
+async function user(email: string, role: string) {
+  await fetch(`${AUTH_URL}/auth/v1/admin/users`, {
+    method: 'POST', headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: PASSWORD, email_confirm: true }),
+  });
+  return db(async (client) => {
+    const id = (await client.query('select id from auth.users where email=$1', [email])).rows[0].id as string;
+    ids.push(id);
+    await client.query('delete from user_roles where user_id=$1', [id]);
+    await client.query('insert into user_roles(user_id,role) values ($1,$2)', [id, role]);
+    return id;
+  });
+}
+async function signIn(page: Page, email: string) {
+  await page.goto('/login');
+  await page.getByPlaceholder('you@example.com').fill(email);
+  await page.getByPlaceholder('Your password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign In' }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith('/login'));
+}
+
+test.use({ viewport: { width: 390, height: 844 } });
+test('Program saves a week that a Director can reopen without changing the other division', async ({page}) => {
+  await user(PROGRAM,'program');
+  await user(DIRECTOR,'director');
+  try {
+    await signIn(page, PROGRAM);
+    await page.goto('/sports/templates');
+    await expect(page.getByLabel('Row 4 Court 2 home')).toHaveValue('Team 3');
+    await page.getByLabel('Row 4 Court 2 home').fill('Team 1');
+    await page.getByRole('button',{name:'Save week'}).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'only play once' })).toContainText('only play once');
+    await page.getByLabel('Row 4 Court 2 home').fill('Eagles');
+    await page.getByRole('button', { name: 'Screenshot view' }).click();
+    const view = page.getByRole('dialog', { name: 'Basketball' });
+    await expect(view.getByText('Juniors · Week 1')).toBeVisible();
+    await expect(view.getByText('Sunday, Jan 3, 2027')).toBeVisible();
+    await expect(view.getByRole('columnheader', { name: 'Court 2' })).toBeVisible();
+    await expect(view.getByText('Eagles vs Team 4')).toBeVisible();
+    const fits = await view.evaluate(element => {
+      const schedule = element.querySelector('article')!;
+      return element.scrollWidth <= element.clientWidth && schedule.getBoundingClientRect().bottom <= element.clientHeight;
+    });
+    expect(fits).toBe(true);
+    await view.getByRole('button', { name: 'Back to templates' }).click();
+    await expect(page.getByLabel('Row 4 Court 2 home')).toHaveValue('Eagles');
+    await page.getByRole('button',{name:'Save week'}).click();
+    await expect(page.getByText('Week saved.')).toBeVisible();
+    await page.context().clearCookies();
+    await signIn(page, DIRECTOR);
+    await page.goto('/sports/templates');
+    await expect(page.getByLabel('Row 4 Court 2 home')).toHaveValue('Eagles');
+    await page.getByRole('button',{name:'Ambassadors',exact:true}).click();
+    await expect(page.getByLabel('Row 4 Court 2 home')).toHaveCount(0);
+    await expect(page.getByLabel('Row 4 Court 1 home')).toHaveValue('Team 1');
+  } finally {
+    await db(async c => {
+      await c.query("delete from season_templates where division='juniors' and week=1");
+      await c.query('delete from auth.users where id=any($1)',[ids]);
+    });
+  }
+});

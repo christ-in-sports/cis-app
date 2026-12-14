@@ -1,0 +1,179 @@
+'use client';
+import { useEffect, useState, useTransition } from 'react';
+import { Sheet, SheetHeading } from '@/components/cis/sheet';
+import { Field, FieldError, SelectInput, TextInput } from '@/components/cis/form';
+import { PrimaryButton, SecondaryButton } from '@/components/cis/button';
+import { DIVISION_NAME, formatShortDate, formatClockMeridiem } from '@/lib/competition/labels';
+import { season, sheet, activity, type Division, type SheetData, type Slot } from '@/lib/season-template';
+import { saveWeek } from './actions';
+import { ScreenshotView } from './screenshot-view';
+
+const defaults = { juniors: season('juniors'), ambassadors: season('ambassadors') };
+type Saved = { division: string; week: number; plan: SheetData; revision: string };
+const cell = 'min-h-11 w-full bg-transparent px-1 text-center focus:bg-cis-paper focus:outline-cis-action';
+const border = 'border border-cis-rule';
+const link = 'min-h-11 px-2 font-bold underline disabled:opacity-50';
+
+export function Workbook({ saved, edit, initial }: { saved: Saved[]; edit: boolean; initial: Division }) {
+  const [group, setGroup] = useState(initial);
+  const [index, setIndex] = useState(0);
+  const [emptyGame, setEmptyGame] = useState(-1);
+  const [options, setOptions] = useState(-1);
+  const [draft, setDraft] = useState<{ plan: SheetData; revision: string | null }>();
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [pending, start] = useTransition();
+  const weeks = defaults[group].map((plan, i) => saved.find(s => s.division === group && s.week === i + 1) ?? { plan, revision: null });
+  const current = draft ?? weeks[index];
+  const { plan } = current;
+  const two = plan.courts.length === 2;
+  useEffect(() => {
+    if (!draft) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [draft]);
+  function change(patch: Partial<SheetData>) {
+    setDraft({ ...current, plan: { ...plan, ...patch } });
+    setError(''); setMessage('');
+  }
+  function rowChange(i: number, patch: Partial<Slot>) {
+    change({ rows: plan.rows.map((r, j) => j === i ? { ...r, ...patch } : r) });
+  }
+  function go(next: number, division = group) {
+    if (draft && !window.confirm('Discard unsaved edits to this week?')) return;
+    setDraft(undefined); setEmptyGame(-1); setIndex(next); setOptions(-1); setGroup(division); setMessage(''); setError(''); return true;
+  }
+  function save() {
+    const parsed = sheet.safeParse(plan);
+    if (!parsed.success) { setError(parsed.error.issues[0].message); return; }
+    start(async () => {
+      try {
+        const result = await saveWeek({ division: group, week: index + 1, ...current });
+        if (result.error) setError(result.error);
+        else { setDraft(undefined); setMessage('Week saved.'); setError(''); }
+      } catch { setError('Could not save this week. Check your connection and try again.'); }
+    });
+  }
+  function insert(i: number) {
+    const rows = [...plan.rows];
+    const [h, m] = (rows[i - 1]?.end ?? '12:30').split(':').map(Number);
+    const minutes = h * 60 + m;
+    rows.splice(i, 0, activity(minutes, Math.min(minutes + 20, 1439), ''));
+    change({ rows });
+  }
+  return <fieldset disabled={pending} className="mx-3.5 min-w-0 space-y-3.5">
+    <Sheet className="space-y-3 p-4">
+      <p className="text-cis-sm text-cis-ink-muted">Planning only · {edit ? 'Save each week to share changes with staff.' : 'View only. Directors and Program can edit.'} Live games and standings stay separate.</p>
+      <div className="grid grid-cols-2 gap-2">
+        {(['juniors','ambassadors'] as const).map(d => <SecondaryButton key={d} aria-pressed={group === d}
+          className={group === d ? 'bg-cis-action text-cis-ink-on-action hover:bg-cis-action-hover' : ''}
+          onClick={() => group !== d && go(index, d)}>{DIVISION_NAME[d]}</SecondaryButton>)}
+      </div>
+      <details>
+        <summary className="cursor-pointer py-2 font-bold underline">Season at a glance</summary>
+        <table className="w-full text-left text-cis-sm">
+          <thead><tr><th>Week</th><th>Date</th><th>Sport or event</th></tr></thead>
+          <tbody>{weeks.map(({plan:p},i) => <tr key={i} className={i === index ? 'bg-cis-paper font-bold' : 'border-t border-cis-rule'}>
+            <td>{i+1}</td><td>{formatShortDate(p.date)}</td>
+            <td><button className={link} onClick={e => {
+              const details = e.currentTarget.closest('details');
+              if (go(i) && details) details.open = false;
+            }}>{p.sport}</button></td>
+          </tr>)}</tbody>
+        </table>
+      </details>
+      <Field label="Week">{props => <SelectInput {...props} value={index} onChange={e => go(Number(e.target.value))}>
+        {weeks.map(({ plan: p }, i) => <option key={i} value={i}>{i + 1} · {formatShortDate(p.date)} · {p.sport}</option>)}
+      </SelectInput>}</Field>
+      <div className="flex justify-between">
+        <button className={link} disabled={!index} onClick={() => go(index - 1)}>Previous week</button>
+        <button className={link} disabled={index === 20} onClick={() => go(index + 1)}>Next week</button>
+      </div>
+    </Sheet>
+    <Sheet className="space-y-3 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SheetHeading>{DIVISION_NAME[group]} · Week {index + 1}</SheetHeading>
+        <ScreenshotView plan={plan} division={group} week={index + 1} />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Date">{props => <TextInput {...props} type="date" readOnly={!edit} value={plan.date} onChange={e => change({ date: e.target.value })} />}</Field>
+        <Field label="Sport or event">{props => <TextInput {...props} readOnly={!edit} value={plan.sport} onChange={e => change({ sport: e.target.value })} />}</Field>
+      </div>
+      {edit && <details>
+        <summary className="cursor-pointer py-3 font-bold underline">Court settings and templates</summary>
+        <div className="space-y-3">
+          <Field label="Playing areas">{props => <SelectInput {...props} value={plan.courts.length} onChange={() => {
+            if (two && plan.rows.some(row => row.teams[2] || row.teams[3]) && !window.confirm('Remove the second court and its games?')) return;
+            change({ courts: two ? [plan.courts[0]] : [...plan.courts, 'Court 2'],
+              rows: plan.rows.map(r => ({ ...r, teams: [r.teams[0],r.teams[1],'',''] })) });
+          }}><option value="1">One</option><option value="2">Two</option></SelectInput>}</Field>
+          {plan.courts.map((name, i) => <Field key={i} label={'Area ' + (i + 1)}>{props => <TextInput {...props} value={name} onChange={e => change({ courts: plan.courts.map((n,j) => i === j ? e.target.value : n) })} />}</Field>)}
+          <Field label="Copy times, courts and games from">{props => <SelectInput {...props} value="" onChange={e => {
+            const source = weeks[Number(e.target.value)].plan;
+            if (window.confirm('Replace this schedule and keep the date and sport?')) change({ rows: source.rows, courts: source.courts });
+          }}><option disabled value="">Choose a week</option>{weeks.map(({plan:p},i) => i !== index && <option key={i} value={i}>{i+1} · {p.sport}</option>)}</SelectInput>}</Field>
+          <button className={link} onClick={() => window.confirm('Restore the original template for this week?') && change(defaults[group][index])}>Restore original week</button>
+        </div>
+      </details>}
+      {!plan.rows.length && <p>No activities scheduled.</p>}
+      {edit && <p className="text-cis-sm text-cis-ink-muted">Tap any cell to edit. Tab moves across and Enter moves down. Scroll across for all courts and row options. Teams can play up to two games in a row across all courts.</p>}
+      <datalist id="team-options">{[1,2,3,4,5,6].map(n => <option key={n} value={'Team ' + n} />)}</datalist>
+      {!!plan.rows.length && <div className="overflow-x-auto">
+        <table className="w-full table-fixed text-center text-cis-sm" style={{ minWidth: two ? 590 : 430 }} onKeyDown={e => {
+          const target = e.target;
+          if (e.key !== 'Enter' || !(target instanceof HTMLInputElement)) return;
+          e.preventDefault();
+          let next = target.closest('tr')?.nextElementSibling;
+          while (next) {
+            const input = next.querySelector<HTMLInputElement>('input[data-col="' + target.dataset.col + '"]');
+            if (input) { input.focus(); break; }
+            next = next.nextElementSibling;
+          }
+        }}>
+          <thead className="border-b-4 border-cis-ink bg-cis-paper"><tr>
+            <th className="w-28 py-3">Start</th><th className="w-28">End</th>
+            {plan.courts.map((court, i) => <th className="break-words" key={i} colSpan={2}>{court}</th>)}
+            {edit && <th className="w-12">Edit</th>}
+          </tr></thead>
+          <tbody>{plan.rows.map((row, i) => {
+            const game = row.teams.some(Boolean) || (emptyGame === i && !row.activity);
+            const label = 'Row ' + (i+1) + ' ';
+            return <tr key={i}>
+              {(['start','end'] as const).map(key => <td className={border} key={key}>
+                {edit ? <input className={cell} type="time" aria-label={label + key} data-col={key} value={row[key]} onChange={e => rowChange(i, { [key]: e.target.value })} /> : formatClockMeridiem(row[key])}
+              </td>)}
+              {game ? row.teams.slice(0, two ? 4 : 2).map((team,k) => <td key={k} className={border}>
+                {edit ? <input className={cell} data-col={k} list="team-options" aria-label={label + plan.courts[Math.floor(k/2)] + (k%2 ? ' away' : ' home')} value={team}
+                  onFocus={e => e.target.select()} onChange={e => {
+                    const teams: Slot['teams'] = [...row.teams]; teams[k] = e.target.value; setEmptyGame(i); rowChange(i, { teams });
+                  }} /> : team}
+              </td>) : <td className={border} colSpan={two ? 4 : 2}>
+                {edit ? <input className={cell} data-col="activity" aria-label={label + 'activity'} value={row.activity} onChange={e => rowChange(i, { activity: e.target.value })} /> : row.activity}
+              </td>}
+              {edit && <td className={border}><button className={link} aria-label={label + 'options'} onClick={() => setOptions(options === i ? -1 : i)}>•••</button></td>}
+            </tr>;
+          })}</tbody>
+        </table>
+      </div>}
+      {edit && <>
+        {plan.rows[options] && <div className="flex flex-wrap items-center gap-2 bg-cis-paper p-2">
+          <strong>Row {options + 1}</strong>
+          <button className={link} onClick={() => { insert(options + 1); setOptions(-1); }}>Insert below</button>
+          <button className={link} onClick={() => {
+            rowChange(options, plan.rows[options].teams.some(Boolean) ? { activity: 'Activity', teams: ['','','',''] } : { activity: '', teams: ['Team 1','Team 2','',''] });
+            setOptions(-1);
+          }}>{plan.rows[options].teams.some(Boolean) ? 'Make activity' : 'Make game'}</button>
+          <button className={link + ' text-cis-danger'} onClick={() => { change({ rows: plan.rows.filter((_,i) => i !== options) }); setOptions(-1); }}>Remove row</button>
+        </div>}
+        <button className={link} onClick={() => insert(plan.rows.length)}>Add row</button>
+        {error && <FieldError>{error}</FieldError>}
+        <p role="status">{pending ? 'Saving…' : draft ? 'Unsaved changes' : message}</p>
+        <div className="flex flex-wrap gap-2">
+          <PrimaryButton disabled={!draft} onClick={save}>Save week</PrimaryButton>
+          <SecondaryButton disabled={!draft} onClick={() => { setDraft(undefined); setError(''); setOptions(-1); }}>Discard changes</SecondaryButton>
+        </div>
+      </>}
+    </Sheet>
+  </fieldset>;
+}

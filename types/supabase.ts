@@ -39,6 +39,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      season_templates: {
+        Row: { division: string; week: number; plan: Json; revision: string }
+        Insert: { division: string; week: number; plan: Json }
+        Update: { plan?: Json; revision?: string }
+        Relationships: []
+      }
       attendance_team_snapshots: {
         Row: { id: string; day_id: string | null; registration_id: string; team_id: string | null }
         Insert: { id?: string; day_id?: string | null; registration_id: string; team_id?: string | null }

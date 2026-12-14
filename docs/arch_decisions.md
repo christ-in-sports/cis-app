@@ -333,3 +333,7 @@ Directors may delete an open or closed servant attendance day through an authent
 ### 2026-12-11 — Servant attendance CSV
 
 A Director-only authenticated GET downloads all saved servant roll-call records across seasons and open/closed days. Query the records with stable ID ordering in 500-row pages rather than embedding capped record arrays under days. Sort the resulting CSV by date then saved name; include season, date, saved name, status and excuse without registration contact details. Use the existing RLS and Papa Parse formula escaping with UTF-8 and private/no-store response headers. A database failure returns an error rather than an incomplete CSV. No schema changes are needed. Kids already have filtered current/archive summary and awards CSV exports.
+
+### 2026-12-14 — Shared 2027 schedule templates
+
+Keep the supplied calendar and default pairings in code. Store only edited weeks in public.season_templates, keyed by division and week for this 2027 workbook. Save a validated week atomically and compare its revision to avoid silently overwriting another editor. Staff read under calendar permissions, and only Director and Program write under RLS. This planner uses placeholder names and has no writes to competition or attendance data.
