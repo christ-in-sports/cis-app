@@ -8,7 +8,8 @@
  * time, which is not transitive -- with a three-way cycle (A beat B, B beat C,
  * C beat A) the order depended on the order the teams happened to arrive in.
  *
- * Win 3, draw 1, loss 0.
+ * Win 3, draw 1, loss 0. Volleyball splits 2–1 when both teams win sets
+ * and the match has a winner.
  */
 
 export interface StandingsTeam {
@@ -71,7 +72,8 @@ const emptyStats = (teamId: string): Stats => ({
 function tally(
   teamIds: readonly string[],
   games: readonly StandingsGame[],
-  results: readonly StandingsResult[]
+  results: readonly StandingsResult[],
+  sport: string | undefined
 ): Map<string, Stats> {
   const stats = new Map(teamIds.map((id) => [id, emptyStats(id)]));
   const resultByGame = new Map(results.map((r) => [r.gameId, r]));
@@ -94,14 +96,13 @@ function tally(
       away.drawn++;
       home.points += DRAW_POINTS;
       away.points += DRAW_POINTS;
-    } else if (result.homeTotal > result.awayTotal) {
-      home.won++;
-      away.lost++;
-      home.points += WIN_POINTS;
     } else {
-      away.won++;
-      home.lost++;
-      away.points += WIN_POINTS;
+      const [winner, loser] = result.homeTotal > result.awayTotal ? [home, away] : [away, home];
+      const lossPoints = sport === 'volleyball' && Math.min(result.homeTotal, result.awayTotal) > 0 ? 1 : 0;
+      winner.won++;
+      loser.lost++;
+      winner.points += WIN_POINTS - lossPoints;
+      loser.points += lossPoints;
     }
   }
 
@@ -132,10 +133,10 @@ export function rankStandings(
   teams: readonly StandingsTeam[],
   games: readonly StandingsGame[],
   results: readonly StandingsResult[],
-  order: TieBreakOrder = 'head_to_head_first'
+  { sport, order = 'head_to_head_first' }: { sport?: string; order?: TieBreakOrder } = {}
 ): StandingsRow[] {
   const ids = teams.map((t) => t.id);
-  const overall = tally(ids, games, results);
+  const overall = tally(ids, games, results, sport);
   const nameOf = new Map(teams.map((t) => [t.id, t.name]));
 
   /** A mini-league among only `cluster`: points, then difference, then scored. */
@@ -144,7 +145,8 @@ export function rankStandings(
     const mini = tally(
       cluster,
       games.filter((g) => inCluster.has(g.home) && inCluster.has(g.away)),
-      results
+      results,
+      sport
     );
     return (id) => {
       const s = mini.get(id)!;

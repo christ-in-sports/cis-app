@@ -239,7 +239,7 @@ export interface StandingsView {
  * rank). Teams are those that appear in the league games.
  */
 export function standingsView(
-  block: Pick<BlockRecord, 'league_structure'>,
+  block: Pick<BlockRecord, 'league_structure' | 'sport'>,
   teams: ReadonlyMap<string, TeamRecord>,
   games: readonly GameRecord[],
   results: ReadonlyMap<string, ResultRecord>
@@ -261,7 +261,8 @@ export function standingsView(
       inTable.flatMap((g) => {
         const r = results.get(g.id);
         return r ? [{ gameId: g.id, homeTotal: r.home_total, awayTotal: r.away_total }] : [];
-      })
+      }),
+      { sport: block.sport }
     ).map((row) => ({ ...row, name: teams.get(row.teamId)?.name ?? 'Unknown team', color: teams.get(row.teamId)?.color }));
     return [{ group, rows }];
   });
