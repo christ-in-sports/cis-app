@@ -100,7 +100,9 @@ describe('block names and the standings footnote', () => {
         'Rank is set by points, then head-to-head between tied teams, then GD; it does not move when you sort.'
     );
     expect(standingsNote('basketball')).toContain('PD point difference · PF points scored');
-    expect(standingsNote('volleyball')).toContain('SD set difference · SW sets won');
+    const volleyball = standingsNote('volleyball');
+    expect(volleyball).toContain('SD set difference · SW sets won');
+    expect(volleyball).toContain('the winner earns 2 points and the loser earns 1');
     expect(standingsNote('dodgeball')).toContain('RD round difference · RW rounds won');
   });
 });

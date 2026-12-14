@@ -90,15 +90,16 @@ export function interleaveGroups(a: readonly string[], b: readonly string[]): st
  * each group's own table woven together for a league played in two groups.
  */
 export function leagueSeeds(opts: {
+  sport: string;
   structure: LeagueStructure;
   teams: readonly StandingsTeam[];
   games: readonly LeagueGame[];
   results: readonly StandingsResult[];
 }): string[] {
-  const { structure, teams, games, results } = opts;
+  const { sport, structure, teams, games, results } = opts;
 
   if (structure === 'round_robin') {
-    return rankStandings(teams, games, results).map((r) => r.teamId);
+    return rankStandings(teams, games, results, { sport }).map((r) => r.teamId);
   }
 
   const tableOf = (label: GroupLabel): string[] => {
@@ -107,7 +108,8 @@ export function leagueSeeds(opts: {
     return rankStandings(
       teams.filter((t) => ids.has(t.id)),
       inGroup,
-      results
+      results,
+      { sport }
     ).map((r) => r.teamId);
   };
   return interleaveGroups(tableOf('A'), tableOf('B'));

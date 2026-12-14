@@ -115,17 +115,15 @@ const COLUMN_WORDS: Record<string, { difference: string; scored: string }> = {
   dodgeball: { difference: 'round difference', scored: 'rounds won' },
 };
 
-/**
- * The footnote under a league table, which spells out the abbreviations and says
- * how rank is set: "GD goal difference · GF goals scored · 3 points for a win,
- * 1 for a draw. Rank is set by points, then head-to-head between tied teams,
- * then GD; it does not move when you sort."
- */
+/** The footnote under a league table explains the columns, points, and rankings. */
 export function standingsNote(sport: string): string {
   const { difference, scored } = sportColumns(sport);
   const words = COLUMN_WORDS[sport] ?? { difference: 'difference', scored: 'scored' };
+  const points = sport === 'volleyball'
+    ? 'A win without dropping a set earns 3 points. If the losing team wins a set, the winner earns 2 points and the loser earns 1. A draw gives each team 1 point.'
+    : '3 points for a win, 1 for a draw.';
   return (
-    `${difference} ${words.difference} · ${scored} ${words.scored} · 3 points for a win, 1 for a draw. ` +
+    `${difference} ${words.difference} · ${scored} ${words.scored} · ${points} ` +
     `Rank is set by points, then head-to-head between tied teams, then ${difference}; it does not move when you sort.`
   );
 }

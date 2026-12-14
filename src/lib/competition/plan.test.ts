@@ -93,14 +93,31 @@ describe('leagueSeeds', () => {
   it('ranks a round-robin by its single table', () => {
     const league = generateLeague(ids(8), 'round_robin', seededRng(3));
     const games = league.fixtures.map((f, i) => ({ id: `g${i}`, home: f.home, away: f.away, group: null }));
-    const seeds = leagueSeeds({ structure: 'round_robin', teams, games, results: play(games) });
+    const seeds = leagueSeeds({ sport: 'soccer', structure: 'round_robin', teams, games, results: play(games) });
     expect(seeds).toEqual(ids(8));
+  });
+
+  it('seeds a volleyball group by its standings points', () => {
+    const games: LeagueGame[] = [
+      { id: 'g1', home: 't1', away: 't2', group: 'A' },
+      { id: 'g2', home: 't1', away: 't2', group: 'A' },
+      { id: 'g3', home: 't2', away: 't1', group: 'A' },
+      { id: 'g4', home: 't3', away: 't4', group: 'B' },
+    ];
+    const results = [
+      { gameId: 'g1', homeTotal: 2, awayTotal: 1 },
+      { gameId: 'g2', homeTotal: 2, awayTotal: 1 },
+      { gameId: 'g3', homeTotal: 2, awayTotal: 0 },
+      { gameId: 'g4', homeTotal: 1, awayTotal: 0 },
+    ];
+    const seeds = leagueSeeds({ sport: 'volleyball', structure: 'groups', teams, games, results });
+    expect(seeds).toEqual(['t2', 't3', 't1', 't4']);
   });
 
   it('weaves two group tables so the groups meet in the semi-finals', () => {
     const league = generateLeague(ids(8), 'groups', seededRng(3));
     const games = league.fixtures.map((f, i) => ({ id: `g${i}`, home: f.home, away: f.away, group: f.group }));
-    const seeds = leagueSeeds({ structure: 'groups', teams, games, results: play(games) });
+    const seeds = leagueSeeds({ sport: 'soccer', structure: 'groups', teams, games, results: play(games) });
 
     const inA = new Set(league.groups!.A);
     expect(seeds).toHaveLength(8);
@@ -121,7 +138,7 @@ describe('leagueSeeds', () => {
     const seven = ids(7).map((id) => ({ id, name: id }));
     const league = generateLeague(ids(7), 'groups', seededRng(5));
     const games = league.fixtures.map((f, i) => ({ id: `g${i}`, home: f.home, away: f.away, group: f.group }));
-    const seeds = leagueSeeds({ structure: 'groups', teams: seven, games, results: play(games) });
+    const seeds = leagueSeeds({ sport: 'soccer', structure: 'groups', teams: seven, games, results: play(games) });
     expect(new Set(seeds).size).toBe(7);
     expect(validateBracket(generateBracket({ seeds, shape: 'split' }), 7)).toEqual([]);
   });

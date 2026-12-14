@@ -329,7 +329,7 @@ describe('standings', () => {
 
   it('says not started, with teams A to Z, before a game is played', () => {
     const games = leagueGames('round_robin');
-    const view = standingsView({ league_structure: 'round_robin' }, teams, games, noResults)!;
+    const view = standingsView({ league_structure: 'round_robin', sport: 'soccer' }, teams, games, noResults)!;
     expect(view.started).toBe(false);
     expect(view.chip).toBe('League · not started');
     expect(view.tables).toHaveLength(1);
@@ -339,7 +339,7 @@ describe('standings', () => {
   it('shows the round under way, and ranks by the library', () => {
     const games = leagueGames('round_robin');
     const results = playRounds(games, 3);
-    const view = standingsView({ league_structure: 'round_robin' }, teams, games, results)!;
+    const view = standingsView({ league_structure: 'round_robin', sport: 'soccer' }, teams, games, results)!;
     expect(view.started).toBe(true);
     expect(view.chip).toBe('League · round 4 of 7');
     expect(view.played).toBe(12);
@@ -351,13 +351,23 @@ describe('standings', () => {
   it('says complete once every game is played', () => {
     const games = leagueGames('round_robin');
     const results = playRounds(games, 7);
-    expect(standingsView({ league_structure: 'round_robin' }, teams, games, results)!.chip).toBe('League · complete');
+    expect(standingsView({ league_structure: 'round_robin', sport: 'soccer' }, teams, games, results)!.chip).toBe('League · complete');
+  });
+
+  it('shows the points split in a volleyball standings table', () => {
+    const games = [game({ id: 'v1', home_team_id: 't1', away_team_id: 't2', status: 'completed' })];
+    const results = new Map([['v1', result('v1', 1, 2, 't2')]]);
+    const view = standingsView({ league_structure: 'round_robin', sport: 'volleyball' }, teams, games, results)!;
+    expect(view.tables[0].rows).toMatchObject([
+      { teamId: 't2', points: 2, won: 1, scored: 2, difference: 1 },
+      { teamId: 't1', points: 1, lost: 1, scored: 1, difference: -1 },
+    ]);
   });
 
   it('makes a table per group, each with its own leader', () => {
     const games = leagueGames('groups');
     const results = playRounds(games, 2);
-    const view = standingsView({ league_structure: 'groups' }, teams, games, results)!;
+    const view = standingsView({ league_structure: 'groups', sport: 'soccer' }, teams, games, results)!;
     expect(view.tables.map((t) => t.group)).toEqual(['A', 'B']);
     expect(view.tables.every((t) => t.rows.length === 4)).toBe(true);
     expect(view.tables.every((t) => t.rows[0].rank === 1)).toBe(true);
@@ -366,18 +376,18 @@ describe('standings', () => {
   });
 
   it('handles groups of four and three', () => {
-    const view = standingsView({ league_structure: 'groups' }, teamMap(7), leagueGames('groups', 7), noResults)!;
+    const view = standingsView({ league_structure: 'groups', sport: 'soccer' }, teamMap(7), leagueGames('groups', 7), noResults)!;
     expect(view.tables.map((t) => t.rows.length).sort()).toEqual([3, 4]);
   });
 
   it('has nothing to rank for a knockout-only block', () => {
     const ko = fromPlan(generateBracket({ seeds: teamIds(8), shape: 'full' }));
-    expect(standingsView({ league_structure: null }, teams, ko, noResults)).toBeNull();
+    expect(standingsView({ league_structure: null, sport: 'soccer' }, teams, ko, noResults)).toBeNull();
   });
 
   describe('sorting a table', () => {
     const rows = standingsView(
-      { league_structure: 'round_robin' },
+      { league_structure: 'round_robin', sport: 'soccer' },
       teams,
       leagueGames('round_robin'),
       playRounds(leagueGames('round_robin'), 7)

@@ -350,6 +350,7 @@ export function generateKnockout(db: Db, blockId: string, opts: { rng?: Rng } = 
         );
       }
       seeds = leagueSeeds({
+        sport: block.sport,
         structure: block.league_structure ?? 'round_robin',
         teams: league.teams,
         games: league.games,
@@ -450,7 +451,7 @@ export function completeSportBlock(db: Db, blockId: string) {
       if (league.open > 0) {
         bail(`${league.open} game${league.open === 1 ? '' : 's'} still need${league.open === 1 ? 's' : ''} a result.`);
       }
-      places = rankStandings(league.teams, league.games, league.results).map((r) => r.teamId);
+      places = rankStandings(league.teams, league.games, league.results, { sport: block.sport }).map((r) => r.teamId);
     }
 
     const { error } = await db.rpc('complete_sport_block', { p_block_id: blockId, p_places: places });

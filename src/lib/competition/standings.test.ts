@@ -45,6 +45,32 @@ describe('rankStandings', () => {
     expect(rows.every((r) => r.played === 0)).toBe(true);
   });
 
+  it.each([
+    [1, 0, 3, 0],
+    [2, 0, 3, 0],
+    [2, 1, 2, 1],
+    [1, 2, 1, 2],
+    [3, 1, 2, 1],
+    [1, 1, 1, 1],
+  ])('scores a volleyball result of %i–%i as %i–%i in standings points', (home, away, homePoints, awayPoints) => {
+    const { games, results } = league([['a', 'b', home, away]]);
+    const rows = rankStandings(teams('a', 'b'), games, results, { sport: 'volleyball' });
+    expect(rows.find((r) => r.teamId === 'a')).toMatchObject({ points: homePoints, scored: home, difference: home - away });
+    expect(rows.find((r) => r.teamId === 'b')).toMatchObject({ points: awayPoints, scored: away, difference: away - home });
+  });
+
+  it('uses volleyball scoring in the head-to-head table', () => {
+    const { games, results } = league([
+      ['a', 'b', 2, 1],
+      ['a', 'b', 2, 1],
+      ['b', 'a', 2, 0],
+      ['a', 'c', 1, 1],
+    ]);
+    const rows = rankStandings(teams('a', 'b', 'c'), games, results, { sport: 'volleyball' });
+    expect(rows.slice(0, 2).map((r) => r.points)).toEqual([5, 5]);
+    expect(order(rows)).toEqual(['b', 'a', 'c']);
+  });
+
   it('numbers ranks from 1 in order', () => {
     const { games, results } = league([['a', 'b', 1, 0]]);
     const rows = rankStandings(teams('a', 'b'), games, results);
@@ -72,7 +98,7 @@ describe('rankStandings', () => {
     });
 
     it('puts the better difference first when difference comes first', () => {
-      const rows = rankStandings(t, games, results, 'difference_first');
+      const rows = rankStandings(t, games, results, { order: 'difference_first' });
       expect(order(rows).slice(0, 2)).toEqual(['b', 'a']);
     });
   });
@@ -123,7 +149,7 @@ describe('rankStandings', () => {
     expect(order(rows).slice(0, 3)).toEqual(['a', 'b', 'c']);
 
     // With difference first the order is just by margin: b +5, a +2, c +1.
-    const byDifference = rankStandings(t, games, results, 'difference_first');
+    const byDifference = rankStandings(t, games, results, { order: 'difference_first' });
     expect(order(byDifference).slice(0, 3)).toEqual(['b', 'a', 'c']);
   });
 
