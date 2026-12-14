@@ -12,7 +12,7 @@ export default async function TakePage({ params }: { params: Promise<{ id: strin
   if (!day) notFound();
   const [records, teams, links] = await Promise.all([
     supabase.rpc('attendance_day_roster', { p_day: id }),
-    supabase.from('ministry_teams').select('id, name, division, active').eq('season_id', day.season_id).order('name'),
+    supabase.from('ministry_teams').select('id, name, color, division, active').eq('season_id', day.season_id).order('name'),
     supabase.from('team_coaches').select('team_id').eq('user_id', userId!),
   ]);
   if ([records, teams, links].some((r) => r.error)) throw new Error('Could not load this session’s roster.');

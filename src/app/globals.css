@@ -154,3 +154,6 @@ html, body {
 
 html { color-scheme: light; }
 html.dark { color-scheme: dark; }
+
+.cis-team-name { color: var(--team-color-light); }
+.dark .cis-team-name { color: var(--team-color-dark); }

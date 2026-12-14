@@ -1,5 +1,6 @@
 'use client';
 
+import { TeamName } from '@/components/cis/team-name';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import Papa from 'papaparse';
@@ -66,7 +67,7 @@ export default function AwardsClient({ archived, rows }: { archived: boolean; ro
         <thead className="border-b-4 border-cis-ink"><tr>{['Rank', 'Kid', 'Present', 'Marked', 'Unmarked', 'Percent'].map((label) => <th key={label} scope="col" className="px-2 py-3">{label}</th>)}</tr></thead>
         <tbody>{shown.map((row) => <tr key={row.registration_id} className="border-b border-cis-rule">
           <td className="px-2 py-3">{ranks.get(row.registration_id) ?? '—'}</td>
-          <th scope="row" className="px-2 py-3 font-bold">{row.first_name} {row.last_name}<span className="block text-cis-xs font-normal text-cis-ink-muted">{row.team_name ?? 'No team'} · Grade {row.grade}</span></th>
+          <th scope="row" className="px-2 py-3 font-bold">{row.first_name} {row.last_name}<span className="block text-cis-xs font-normal text-cis-ink-muted"><TeamName name={row.team_name ?? 'No team'} color={row.team_color} /> · Grade {row.grade}</span></th>
           <td className="px-2 py-3">{row.attended}</td><td className="px-2 py-3">{row.eligible - row.unmarked}</td><td className="px-2 py-3">{row.unmarked}</td><td className="px-2 py-3">{row.eligible > row.unmarked ? `${row.pct}%` : '—'}</td>
         </tr>)}</tbody>
       </table></div>}

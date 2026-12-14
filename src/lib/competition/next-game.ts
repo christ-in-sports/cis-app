@@ -15,6 +15,8 @@ export interface NextGame {
   block: BlockRecord;
   home: string;
   away: string;
+  homeColor?: string | null;
+  awayColor?: string | null;
   /** Whether one of the viewer's own teams plays in it. */
   mine: boolean;
 }
@@ -22,7 +24,7 @@ export interface NextGame {
 /** `today` is `YYYY-MM-DD` in the program's time zone. */
 export function nextGame(data: Pick<SportsData, 'blocks' | 'teams' | 'games' | 'myTeamIds'>, today: string): NextGame | null {
   const blocks = new Map(data.blocks.map((b) => [b.id, b]));
-  const names = new Map(data.teams.map((t) => [t.id, t.name]));
+  const teams = new Map(data.teams.map((t) => [t.id, t]));
   const mine = new Set(data.myTeamIds);
 
   const upcoming = data.games.filter(
@@ -48,8 +50,10 @@ export function nextGame(data: Pick<SportsData, 'blocks' | 'teams' | 'games' | '
   return {
     game,
     block: blocks.get(game.sport_block_id)!,
-    home: names.get(game.home_team_id!) ?? 'Team',
-    away: names.get(game.away_team_id!) ?? 'Team',
+    home: teams.get(game.home_team_id!)?.name ?? 'Team',
+    homeColor: teams.get(game.home_team_id!)?.color,
+    away: teams.get(game.away_team_id!)?.name ?? 'Team',
+    awayColor: teams.get(game.away_team_id!)?.color,
     mine: theirs.length > 0,
   };
 }

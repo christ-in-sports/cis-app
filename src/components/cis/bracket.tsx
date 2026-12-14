@@ -9,6 +9,7 @@
  * seeds are not stored, so the bracket shows names only.
  */
 
+import { TeamName } from '@/components/cis/team-name';
 import { Chip } from '@/components/cis/chip';
 import { GameStateChip, TeamLineRow } from '@/components/cis/team-lines';
 import type { BracketGameView, BracketSection } from '@/lib/competition/view';
@@ -57,14 +58,14 @@ export function BracketGame({ game, action }: { game: BracketGameView; action?: 
   );
 }
 
-export function BracketBye({ team, goesTo }: { team: string; goesTo: string }) {
+export function BracketBye({ team, color, goesTo }: { team: string; color?: string | null; goesTo: string }) {
   return (
     <div className="border-b border-cis-rule py-3">
       <div className="mb-1 flex justify-between gap-2 text-cis-xs font-bold text-cis-ink-muted">
         <span>Bye</span>
         <span>Straight to {goesTo}</span>
       </div>
-      <div className="text-cis-md font-bold leading-[1.35]">{team}</div>
+      <div className="text-cis-md font-bold leading-[1.35]"><TeamName name={team} color={color} /></div>
     </div>
   );
 }
@@ -95,7 +96,7 @@ export function BracketSectionView({
       </div>
       {section.items.map((item) =>
         item.kind === 'bye' ? (
-          <BracketBye key={`bye-${item.team}-${item.goesTo}`} team={item.team} goesTo={item.goesTo} />
+          <BracketBye key={`bye-${item.team}-${item.goesTo}`} team={item.team} color={item.color} goesTo={item.goesTo} />
         ) : (
           <BracketGame key={item.game.id} game={item.game} action={renderAction?.(item.game)} />
         ),

@@ -1,11 +1,12 @@
 'use client';
 
+import { TeamName } from '@/components/cis/team-name';
 import { useId, useRef } from 'react';
 import { SecondaryButton } from '@/components/cis/button';
 import { DIVISION_NAME, formatClockMeridiem, formatDay } from '@/lib/competition/labels';
 import type { Division, SheetData } from '@/lib/season-template';
 
-export function ScreenshotView({ plan, division, week }: { plan: SheetData; division: Division; week: number }) {
+export function ScreenshotView({ plan, division, week, teamColors }: { plan: SheetData; division: Division; week: number; teamColors: Record<string, string | null> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
 
@@ -54,7 +55,7 @@ export function ScreenshotView({ plan, division, week }: { plan: SheetData; divi
                       const home = row.teams[court * 2].trim();
                       const away = row.teams[court * 2 + 1].trim();
                       return <td key={court} className="break-words border-l border-cis-rule px-2 py-2 text-center font-semibold">
-                        {home || away ? <>{home || 'TBD'} <span className="font-normal">vs</span> {away || 'TBD'}</> : '—'}
+                        {home || away ? <><TeamName name={home || 'TBD'} color={teamColors[home.toLowerCase()]} /> <span className="font-normal">vs</span> <TeamName name={away || 'TBD'} color={teamColors[away.toLowerCase()]} /></> : '—'}
                       </td>;
                     }) : (
                       <td colSpan={plan.courts.length} className="break-words bg-cis-paper px-3 py-2 text-center font-semibold">{row.activity.trim() || 'Activity to be set'}</td>

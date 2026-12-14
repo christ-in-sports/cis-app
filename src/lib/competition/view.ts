@@ -66,6 +66,7 @@ export function sourceText(game: GameRecord, slot: Slot, all: readonly GameRecor
 
 export interface TeamLine {
   name: string;
+  color?: string | null;
   /** Null until the game has a result. */
   score: number | null;
   /**
@@ -105,11 +106,13 @@ export function gameView(game: GameRecord, ctx: GameContext): GameView {
     if (!teamId) {
       return { name: sourceText(game, slot, ctx.games), score: null, tone: 'waiting' };
     }
-    const name = ctx.teams.get(teamId)?.name ?? 'Unknown team';
-    if (!played) return { name, score: null, tone: 'neutral' };
+    const team = ctx.teams.get(teamId);
+    const name = team?.name ?? 'Unknown team';
+    const color = team?.color ? { color: team.color } : {};
+    if (!played) return { name, ...color, score: null, tone: 'neutral' };
     const score = slot === 'home' ? result.home_total : result.away_total;
-    if (draw) return { name, score, tone: 'neutral' };
-    return { name, score, tone: result.winner_team_id === teamId ? 'win' : 'loss' };
+    if (draw) return { name, ...color, score, tone: 'neutral' };
+    return { name, ...color, score, tone: result.winner_team_id === teamId ? 'win' : 'loss' };
   };
 
   const home = line(game.home_team_id, 'home');
@@ -212,6 +215,7 @@ export function dayNote(day: ScheduleDay, filtered: boolean): string {
 
 export interface StandingsRowView extends StandingsRow {
   name: string;
+  color?: string | null;
 }
 
 export interface StandingsTableData {
@@ -258,7 +262,7 @@ export function standingsView(
         const r = results.get(g.id);
         return r ? [{ gameId: g.id, homeTotal: r.home_total, awayTotal: r.away_total }] : [];
       })
-    ).map((row) => ({ ...row, name: teams.get(row.teamId)?.name ?? 'Unknown team' }));
+    ).map((row) => ({ ...row, name: teams.get(row.teamId)?.name ?? 'Unknown team', color: teams.get(row.teamId)?.color }));
     return [{ group, rows }];
   });
 
@@ -342,7 +346,7 @@ export interface BracketGameView extends GameView {
 }
 
 export type BracketItem =
-  | { kind: 'bye'; team: string; goesTo: string }
+  | { kind: 'bye'; team: string; color?: string | null; goesTo: string }
   | { kind: 'game'; game: BracketGameView };
 
 export interface BracketSection {
@@ -482,7 +486,7 @@ export function bracketSections(
         ) ?? sections[0];
       byesBySection.set(skipped, [
         ...(byesBySection.get(skipped) ?? []),
-        { kind: 'bye', team: teams.get(teamId)?.name ?? 'Unknown team', goesTo: g.label },
+        { kind: 'bye', team: teams.get(teamId)?.name ?? 'Unknown team', goesTo: g.label, color: teams.get(teamId)?.color },
       ]);
     }
   }
@@ -510,6 +514,7 @@ export function jumpTargets(sections: readonly BracketSection[]): { id: SectionI
 export interface PlaceRow {
   place: number;
   team: string;
+  color?: string | null;
   /** "Won the final, 2–0 over Hawks". */
   how: string;
 }
@@ -547,26 +552,27 @@ export function placeRows(
     .sort((a, b) => a.place - b.place)
     .map((p): PlaceRow => {
       const team = nameOf(p.team_id);
+      const color = teams.get(p.team_id)?.color;
 
       if (block.format === 'league') {
         const row = table?.find((r) => r.teamId === p.team_id);
         const how = row ? `${plural(row.played, 'game')} · ${record(row)} · ${plural(row.points, 'point')}` : '';
-        return { place: p.place, team, how };
+        return { place: p.place, team, color, how };
       }
 
       const decided = games.find((g) => g.winner_place === p.place || g.loser_place === p.place);
       const result = decided ? results.get(decided.id) : undefined;
-      if (!decided || !result) return { place: p.place, team, how: '' };
+      if (!decided || !result) return { place: p.place, team, color, how: '' };
 
       const won = decided.winner_place === p.place;
       const name = gameName(decided.label);
-      if (!won) return { place: p.place, team, how: `Lost ${name}` };
+      if (!won) return { place: p.place, team, color, how: `Lost ${name}` };
 
       const winnerIsHome = result.winner_team_id === decided.home_team_id;
       const loserId = winnerIsHome ? decided.away_team_id : decided.home_team_id;
       const level = result.home_total === result.away_total;
       const method = level && result.tiebreak_winner_team_id ? ` ${tiebreakPhrase(block.sport)}` : '';
       const over = loserId ? ` over ${nameOf(loserId)}` : '';
-      return { place: p.place, team, how: `Won ${name}${method}, ${scoreText(result, winnerIsHome)}${over}` };
+      return { place: p.place, team, color, how: `Won ${name}${method}, ${scoreText(result, winnerIsHome)}${over}` };
     });
 }

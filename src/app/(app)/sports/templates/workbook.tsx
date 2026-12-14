@@ -1,4 +1,5 @@
 'use client';
+import { TeamName } from '@/components/cis/team-name';
 import { useEffect, useState, useTransition } from 'react';
 import { Sheet, SheetHeading } from '@/components/cis/sheet';
 import { Field, FieldError, SelectInput, TextInput } from '@/components/cis/form';
@@ -14,7 +15,9 @@ const cell = 'min-h-11 w-full bg-transparent px-1 text-center focus:bg-cis-paper
 const border = 'border border-cis-rule';
 const link = 'min-h-11 px-2 font-bold underline disabled:opacity-50';
 
-export function Workbook({ saved, edit, initial }: { saved: Saved[]; edit: boolean; initial: Division }) {
+export function Workbook({ saved, edit, initial, teams }: {
+  teams: { name: string; division: string; color: string | null }[];
+  saved: Saved[]; edit: boolean; initial: Division }) {
   const [group, setGroup] = useState(initial);
   const [index, setIndex] = useState(0);
   const [emptyGame, setEmptyGame] = useState(-1);
@@ -27,6 +30,8 @@ export function Workbook({ saved, edit, initial }: { saved: Saved[]; edit: boole
   const current = draft ?? weeks[index];
   const { plan } = current;
   const two = plan.courts.length === 2;
+  const teamColors = Object.fromEntries(teams.filter(team => team.division === group)
+    .map(team => [team.name.trim().toLowerCase(), team.color]));
   useEffect(() => {
     if (!draft) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -94,7 +99,7 @@ export function Workbook({ saved, edit, initial }: { saved: Saved[]; edit: boole
     <Sheet className="space-y-3 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SheetHeading>{DIVISION_NAME[group]} · Week {index + 1}</SheetHeading>
-        <ScreenshotView plan={plan} division={group} week={index + 1} />
+        <ScreenshotView teamColors={teamColors} plan={plan} division={group} week={index + 1} />
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Date">{props => <TextInput {...props} type="date" readOnly={!edit} value={plan.date} onChange={e => change({ date: e.target.value })} />}</Field>
@@ -147,7 +152,7 @@ export function Workbook({ saved, edit, initial }: { saved: Saved[]; edit: boole
                 {edit ? <input className={cell} data-col={k} list="team-options" aria-label={label + plan.courts[Math.floor(k/2)] + (k%2 ? ' away' : ' home')} value={team}
                   onFocus={e => e.target.select()} onChange={e => {
                     const teams: Slot['teams'] = [...row.teams]; teams[k] = e.target.value; setEmptyGame(i); rowChange(i, { teams });
-                  }} /> : team}
+                  }} /> : <TeamName name={team} color={teamColors[team.trim().toLowerCase()]} />}
               </td>) : <td className={border} colSpan={two ? 4 : 2}>
                 {edit ? <input className={cell} data-col="activity" aria-label={label + 'activity'} value={row.activity} onChange={e => rowChange(i, { activity: e.target.value })} /> : row.activity}
               </td>}

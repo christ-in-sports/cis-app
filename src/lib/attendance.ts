@@ -13,6 +13,7 @@ export type AttStatus = 'unmarked' | 'present' | 'absent' | 'late' | 'excused';
 export interface MinistryTeam {
   id: string;
   name: string;
+  color?: string | null;
   division: Division;
   active: boolean;
   archived_at?: string | null;
@@ -83,6 +84,7 @@ export interface SummaryRow {
   division: Division;
   team_id: string | null;
   team_name: string | null;
+  team_color?: string | null;
   eligible: number;
   present: number;
   late: number;

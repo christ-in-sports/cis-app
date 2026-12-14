@@ -8,6 +8,7 @@
  * is never the only signal: the weight changes too, and the chip is a word.
  */
 
+import { TeamName } from '@/components/cis/team-name';
 import { Chip } from '@/components/cis/chip';
 import type { GameState, TeamLine } from '@/lib/competition/view';
 import { cn } from '@/lib/utils';
@@ -22,7 +23,7 @@ const TONE: Record<TeamLine['tone'], string> = {
 export function TeamLineRow({ line }: { line: TeamLine }) {
   return (
     <div className="flex items-baseline justify-between gap-2 text-cis-md leading-[1.35]">
-      <span className={cn('min-w-0', TONE[line.tone])}>{line.name}</span>
+      <span className={cn('min-w-0', TONE[line.tone])}><TeamName name={line.name} color={line.color} /></span>
       {line.score !== null ? (
         <b className="font-cis-display text-cis-xl font-normal text-cis-sport-text">{line.score}</b>
       ) : null}

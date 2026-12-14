@@ -8,6 +8,7 @@ import { requireTeamManager, currentTeamSeason } from './data';
 async function mutate(work: () => Promise<void>) {
   try {
     await work();
+    revalidatePath('/');
     revalidatePath('/teams', 'layout');
     revalidatePath('/attendance', 'layout');
     revalidatePath('/sports', 'layout');
@@ -33,7 +34,7 @@ export async function renameTeam(input: unknown) {
   return mutate(async () => {
     const { supabase } = await requireTeamManager();
     const v = renameTeamInput.parse(input);
-    const { error } = await supabase.from('ministry_teams').update({ name: v.name })
+    const { error } = await supabase.from('ministry_teams').update({ name: v.name, ...(v.color === undefined ? {} : { color: v.color }) })
       .eq('id', v.teamId).eq('active', true).is('archived_at', null).is('deleted_at', null).select('id').single();
     if (error?.code === '23505') throw new Error('A current team with that name already exists in this division.');
     if (error) throw new Error(error.message);

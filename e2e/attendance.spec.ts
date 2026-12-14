@@ -99,8 +99,10 @@ test('Program sets up a team; both coaches mark it; Program sees results and loc
   await expect(page.getByRole('heading', { name: `Lions ${suffix}` })).toBeVisible();
   await page.getByText('Edit team', { exact: true }).click();
   await page.getByLabel(`Team name for Lions ${suffix}`, { exact: true }).fill(`Tigers ${suffix}`);
-  await page.getByRole('button', { name: 'Save team name' }).click();
+  await page.getByLabel('Color', { exact: true }).selectOption({ label: 'Blue' });
+  await page.getByRole('button', { name: 'Save team' }).click();
   await expect(page.getByRole('heading', { name: `Tigers ${suffix}` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Tigers ${suffix}` }).locator('.cis-team-name')).toHaveCSS('color', 'rgb(36, 89, 161)');
   await page.getByText('Assign coaches', { exact: true }).click();
   await page.getByText(`Attendance coach ${suffix}`, { exact: true }).click();
   await expect(page.getByRole('checkbox', { name: `Attendance coach ${suffix}` })).toBeChecked();
@@ -144,6 +146,7 @@ test('Program sets up a team; both coaches mark it; Program sees results and loc
     await first.goto('/teams');
     await expect(first).toHaveURL('/');
     await first.goto(sessionUrl);
+    await expect(first.locator('.cis-team-name').filter({ hasText: `Tigers ${suffix}` }).first()).toHaveCSS('color', 'rgb(36, 89, 161)');
     // The coach of the kid's team is handed a signed link to the photo, and it loads.
     const face = first.locator('img[src*="/storage/v1/object/sign/kid-photos/"]');
     await expect(face).toHaveCount(1);

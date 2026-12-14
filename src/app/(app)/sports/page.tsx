@@ -1,3 +1,4 @@
+import { TeamName } from '@/components/cis/team-name';
 import Link from 'next/link';
 
 import { BlockSwitcher } from '@/components/cis/block-switcher';
@@ -95,7 +96,7 @@ export default async function StandingsPage({
   const placesRow = completed ? (
     <LinkRow href={sportsHref('/sports/places', keep)} title="Final places">
       {champion
-        ? `${sel.teams.get(champion.team_id)?.name ?? 'A team'} finished 1st${block.format === 'league' ? '' : ' after the knockout'}`
+        ? <><TeamName name={sel.teams.get(champion.team_id)?.name ?? 'A team'} color={sel.teams.get(champion.team_id)?.color} /> finished 1st{block.format === 'league' ? '' : ' after the knockout'}</>
         : 'See where every team finished'}
     </LinkRow>
   ) : null;
@@ -191,10 +192,11 @@ export default async function StandingsPage({
               {[
                 first.scheduled_time ? formatClockMeridiem(first.scheduled_time) : null,
                 first.court ? `Court ${first.court}` : null,
-                `${sel.teams.get(first.home_team_id!)?.name ?? 'TBD'} vs. ${sel.teams.get(first.away_team_id!)?.name ?? 'TBD'}`,
               ]
                 .filter(Boolean)
-                .join(' · ')}
+                .map(text => text + ' · ').join('')}
+              <TeamName name={sel.teams.get(first.home_team_id!)?.name ?? 'TBD'} color={sel.teams.get(first.home_team_id!)?.color} /> vs.{' '}
+              <TeamName name={sel.teams.get(first.away_team_id!)?.name ?? 'TBD'} color={sel.teams.get(first.away_team_id!)?.color} />
             </div>
             <Link href={sportsHref('/sports/schedule', keep)} className={`${secondaryButtonClasses} mt-3.5 w-full`}>
               See schedule

@@ -1,5 +1,6 @@
 'use client';
 
+import { TeamName } from '@/components/cis/team-name';
 import Link from 'next/link';
 import { AttendanceQrScanner } from './qr-scanner';
 import { useState, useTransition } from 'react';
@@ -81,7 +82,7 @@ export default function TakeClient({ day, groupName, records, kids, teams, myTea
       <ul>{[...availableTeams, { id: 'none', name: 'No team assigned' }].map((team) => {
         const rows = records.filter((r) => kids.some((kid) => kid.id === r.registration_id && (kid.team_id ?? 'none') === team.id));
         if (!rows.length) return null;
-        return <li key={team.id} className="border-b border-cis-rule py-3"><span className="font-bold">{team.name}</span> · {rows.filter((r) => r.status !== 'unmarked').length} / {rows.length} marked</li>;
+        return <li key={team.id} className="border-b border-cis-rule py-3"><span className="font-bold"><TeamName name={team.name} color={'color' in team ? team.color : undefined} /></span> · {rows.filter((r) => r.status !== 'unmarked').length} / {rows.length} marked</li>;
       })}</ul>
     </AttendanceSheet>}
     <AttendanceSheet>
@@ -92,6 +93,7 @@ export default function TakeClient({ day, groupName, records, kids, teams, myTea
         if (window.confirm(`Mark the ${markable.length} visible, unmarked kids present?`)) run(() => saveMarks({ dayId: day.id, ids: markable.map(({ record }) => record.id), status: 'present', onlyUnmarked: true }), 'Unmarked kids saved as present.');
       }}>Mark {markable.length} unmarked present</PrimaryButton>}
       <ul>{visible.map(({ record, kid }) => <AttendanceRow key={`${record.id}:${record.note}`} record={record} kid={kid}
+        teamColor={teams.find((team) => team.id === kid.team_id)?.color}
         teamName={teams.find((team) => team.id === kid.team_id)?.name ?? 'No team'} disabled={pending || day.locked || !canMark(kid)}
         qrHref={`/attendance/${day.id}/codes?kid=${kid.kid_id}`}
         save={async (status, note) => {

@@ -6,6 +6,7 @@
  * "Full schedule". Shown only when there is a game.
  */
 
+import { TeamName } from '@/components/cis/team-name';
 import Link from 'next/link';
 
 import { Chip } from '@/components/cis/chip';
@@ -36,9 +37,9 @@ export function NextGameCard({
       <SheetRule className="mt-2.5" />
       <div className="mt-cis-3 flex items-center justify-between gap-cis-3">
         <div className="min-w-0 font-cis-display text-cis-display-md leading-[1.05]">
-          <div className="break-words">{home}</div>
+          <div className="break-words"><TeamName name={home} color={next.homeColor} /></div>
           <div className="font-cis-body text-cis-xs font-bold leading-[1.7] text-cis-ink-muted">vs.</div>
-          <div className="break-words">{away}</div>
+          <div className="break-words"><TeamName name={away} color={next.awayColor} /></div>
         </div>
         <div className="shrink-0 text-right">
           <div className="font-cis-display text-cis-display-lg leading-none text-cis-sport-text">
