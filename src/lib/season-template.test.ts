@@ -106,13 +106,26 @@ it.each(PLAYOFF_FORMATS)('accounts for every game in %s templates, including ove
   }
 });
 
-it('exports both courts, activities, off weeks and literal spreadsheet text', () => {
-  const [first, off] = season('juniors');
+it('exports sports games, separates weeks, and preserves activities and literal spreadsheet text', () => {
+  const [first, off, second] = season('juniors');
   first.rows[3].teams[0] = '=1+1';
-  const csv = scheduleCsv([{ division: 'juniors', week: 1, plan: first }, { division: 'juniors', week: 2, plan: off }]);
+  const csv = scheduleCsv([first, off, second].map((plan, index) => ({
+    division: 'juniors', week: index + 1, plan,
+  })));
   const { data, errors } = Papa.parse<Record<string, string>>(csv, { header: true });
   expect(errors).toEqual([]);
-  expect(data[3]).toMatchObject({ Division: 'Juniors', Week: '1', 'Home 1': "'=1+1", 'Game 2': 'Group B league', 'Away 2': 'Team 5' });
+  expect(data[3]).toMatchObject({
+    Division: 'Juniors', Week: '1', Activity: 'Sports games',
+    'Home 1': "'=1+1", 'Game 2': 'Group B league', 'Away 2': 'Team 5',
+  });
   expect(data.some(row => row.Activity === COACH_ACTIVITY)).toBe(true);
-  expect(data.at(-1)).toMatchObject({ Week: '2', 'Sport or event': 'Off', Start: '' });
+  expect(data.find(row => row['Game 1'] === 'Final')).toMatchObject({ Week: '3', Activity: 'Sports games' });
+  expect(data[first.rows.length + 1]).toMatchObject({ Week: '2', 'Sport or event': 'Off', Start: '' });
+  expect(data.flatMap((row, index) => Object.values(row).every(value => value === '') ? [index] : []))
+    .toEqual([first.rows.length, first.rows.length + 2]);
+
+  const weeklyCsv = scheduleCsv([{ division: 'juniors', week: 3, plan: second }]);
+  const weekly = Papa.parse<Record<string, string>>(weeklyCsv, { header: true }).data;
+  expect(weekly).toHaveLength(second.rows.length);
+  expect(weekly.find(row => row['Game 1'] === 'Final')?.Activity).toBe('Sports games');
 });
