@@ -55,6 +55,7 @@ export function ScreenshotView({ plan, division, week, teamColors }: { plan: She
                       const home = row.teams[court * 2].trim();
                       const away = row.teams[court * 2 + 1].trim();
                       return <td key={court} className="break-words border-l border-cis-rule px-2 py-2 text-center font-semibold">
+                        {row.matchLabels?.[court] && <span className="block text-cis-xs">{row.matchLabels[court]}</span>}
                         {home || away ? <><TeamName name={home || 'TBD'} color={teamColors[home.toLowerCase()]} /> <span className="font-normal">vs</span> <TeamName name={away || 'TBD'} color={teamColors[away.toLowerCase()]} /></> : '—'}
                       </td>;
                     }) : (

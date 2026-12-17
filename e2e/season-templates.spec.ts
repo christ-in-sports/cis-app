@@ -44,7 +44,7 @@ test('Program saves a week that a Director can reopen without changing the other
   try {
     await signIn(page, PROGRAM);
     await page.goto('/sports/templates');
-    await expect(page.getByLabel('Row 4 Court 2 home')).toHaveValue('Team 3');
+    await expect(page.getByLabel('Row 4 Court 2 home')).toHaveValue('Team 4');
     await page.getByLabel('Row 4 Court 2 home').fill('Team 1');
     await page.getByRole('button',{name:'Save week'}).click();
     await expect(page.getByRole('alert').filter({ hasText: 'only play once' })).toContainText('only play once');
@@ -54,7 +54,7 @@ test('Program saves a week that a Director can reopen without changing the other
     await expect(view.getByText('Juniors · Week 1')).toBeVisible();
     await expect(view.getByText('Sunday, Jan 3, 2027')).toBeVisible();
     await expect(view.getByRole('columnheader', { name: 'Court 2' })).toBeVisible();
-    await expect(view.getByText('Eagles vs Team 4')).toBeVisible();
+    await expect(view.getByText('Eagles vs Team 5')).toBeVisible();
     const fits = await view.evaluate(element => {
       const schedule = element.querySelector('article')!;
       return element.scrollWidth <= element.clientWidth && schedule.getBoundingClientRect().bottom <= element.clientHeight;
@@ -71,6 +71,10 @@ test('Program saves a week that a Director can reopen without changing the other
     await page.getByRole('button',{name:'Ambassadors',exact:true}).click();
     await expect(page.getByLabel('Row 4 Court 2 home')).toHaveCount(0);
     await expect(page.getByLabel('Row 4 Court 1 home')).toHaveValue('Team 1');
+    await expect(page.getByLabel('Playoff format')).toContainText('Head-to-head placement games · 3 games');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export season CSV' }).click();
+    expect((await download).suggestedFilename()).toBe('cis-2027-season-schedule.csv');
   } finally {
     await db(async c => {
       await c.query("delete from season_templates where division='juniors' and week=1");

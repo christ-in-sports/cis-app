@@ -69,8 +69,12 @@ export function scheduleDay(opts: {
   courts: number;
   games: readonly SchedulableGame[];
   placed?: readonly PlacedGame[];
+  /** Reserve the earlier slots for league play before starting a playoff. */
+  firstPlayoffSlot?: number;
+  /** Follow the supplied fixture order for a one-court rotation. */
+  inOrder?: boolean;
 }): ScheduleResult {
-  const { slots, courts, games, placed = [] } = opts;
+  const { slots, courts, games, placed = [], firstPlayoffSlot = 1, inOrder = false } = opts;
   const taken = new Set(placed.map((p) => `${p.slot}:${p.court}`));
   const slotOf = new Map(placed.map((p) => [p.id, p.slot]));
 
@@ -88,16 +92,15 @@ export function scheduleDay(opts: {
   for (const p of placed) play(p.slot, [p.home, p.away]);
 
   const pool = new Map(games.map((g) => [g.id, g]));
-  const ready = games
-    .filter((g) => g.home && g.away)
-    .sort((a, b) => STAGE_ORDER[a.stage] - STAGE_ORDER[b.stage] || a.round - b.round);
+  const ready = games.filter((g) => g.home && g.away);
+  if (!inOrder) ready.sort((a, b) => STAGE_ORDER[a.stage] - STAGE_ORDER[b.stage] || a.round - b.round);
   const waiting = games
     .filter((g) => !g.home || !g.away)
     .sort((a, b) => a.round - b.round || (a.order ?? 0) - (b.order ?? 0));
 
   /** A game can go in `slot` only if every feeder still to be played is placed earlier. */
   const feedersAllow = (g: SchedulableGame, slot: number) =>
-    (g.feeders ?? []).every((id) => {
+    (g.stage === 'league' || slot >= firstPlayoffSlot) && (g.feeders ?? []).every((id) => {
       const at = slotOf.get(id);
       if (at !== undefined) return at < slot;
       return !pool.has(id); // a feeder not in play today (already played, or another day) doesn't constrain
@@ -143,6 +146,10 @@ export function scheduleDay(opts: {
       const earliest = Math.min(...field.map((o) => roundKey(o.g)));
       let best = -Infinity;
       for (const o of field) {
+        if (inOrder) {
+          pick = o.g;
+          break;
+        }
         if (roundKey(o.g) === earliest && o.s > best) {
           best = o.s;
           pick = o.g;

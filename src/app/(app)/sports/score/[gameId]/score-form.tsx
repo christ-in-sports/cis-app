@@ -80,8 +80,6 @@ export interface ScoreFormProps {
   savedHref: string;
 }
 
-const UNIT: Record<string, string> = { soccer: 'goal', basketball: 'point' };
-
 function ErrorNote({ children }: { children: string }) {
   return (
     <div role="alert" className="flex items-start gap-2.5 py-3 text-cis-base font-bold leading-[1.4] text-cis-danger">
@@ -208,16 +206,16 @@ export function ScoreForm(props: ScoreFormProps) {
   );
 
   let body;
-  if (sport === 'soccer' || sport === 'basketball') {
+  if (sport !== 'volleyball' && sport !== 'dodgeball') {
     const d = details as PointsDetails;
-    const unit = UNIT[sport];
+    const unit = sport === 'soccer' || sport === 'handball' ? 'goal' : 'point';
     body = (['home', 'away'] as const).map((side, i) => (
       <div key={side} className={i === 0 ? 'pb-[18px] pt-4' : 'border-t-2 border-dashed border-cis-rule pb-1.5 pt-4'}>
         <div className="flex items-baseline justify-between">
           <div className="font-cis-display text-cis-display-md leading-[1.1]"><TeamName name={names[side]} color={colors[side]} /></div>
           <div className="text-cis-xs font-bold text-cis-ink-muted">{side === 'home' ? 'Home' : 'Away'}</div>
         </div>
-        {sport === 'soccer' ? (
+        {sport !== 'basketball' ? (
           <div className="mt-2">
             <ScoreStepper
               value={d[side]}

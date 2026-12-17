@@ -35,6 +35,22 @@ export interface League {
   fixtures: LeagueFixture[];
 }
 
+export const OPENING_GROUP_GAME_COUNT = 4;
+
+/** Two groups of three in the order used by the two-Sunday template. */
+export function twoSundayFixtures(groups: Record<GroupLabel, readonly string[]>): LeagueFixture[] {
+  const [a1, a2, a3] = groups.A;
+  const [b1, b2, b3] = groups.B;
+  return [
+    { home: a1, away: a2, group: 'A', round: 1 },
+    { home: b1, away: b2, group: 'B', round: 1 },
+    { home: a2, away: a3, group: 'A', round: 2 },
+    { home: b1, away: b3, group: 'B', round: 2 },
+    { home: a1, away: a3, group: 'A', round: 3 },
+    { home: b2, away: b3, group: 'B', round: 3 },
+  ];
+}
+
 export function assertTeamCount(teamIds: readonly string[]): void {
   if (new Set(teamIds).size !== teamIds.length) {
     throw new Error('Team ids must be distinct');
@@ -87,7 +103,8 @@ export function drawGroups(teamIds: readonly string[], rng?: Rng): Record<GroupL
 export function generateLeague(
   teamIds: readonly string[],
   structure: LeagueStructure,
-  rng?: Rng
+  rng?: Rng,
+  twoSundays = false
 ): League {
   assertTeamCount(teamIds);
 
@@ -99,6 +116,7 @@ export function generateLeague(
   }
 
   const groups = drawGroups(teamIds, rng);
+  if (twoSundays && teamIds.length === 6) return { groups, fixtures: twoSundayFixtures(groups) };
   const fixtures: LeagueFixture[] = (['A', 'B'] as const).flatMap((group) =>
     roundRobin(groups[group]).map((f) => ({ ...f, group }))
   );

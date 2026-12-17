@@ -22,7 +22,9 @@ import { shuffle, type Rng } from './rng';
 import { MAX_TEAMS, MIN_TEAMS } from './fixtures';
 
 export type Slot = 'home' | 'away';
-export type BracketShape = 'full' | 'split';
+export const PLAYOFF_FORMATS = ['traditional', 'placements', 'tiers'] as const;
+export type PlayoffFormat = (typeof PLAYOFF_FORMATS)[number];
+export type BracketShape = 'full' | 'split' | 'placements';
 export type BracketStage = 'knockout' | 'placement';
 
 export interface Exit {
@@ -84,7 +86,7 @@ const top = (semiRound: number, finalRound: number, semi1: [Ref, Ref], semi2: [R
   game('3P', finalRound, 'placement', '3rd place', L('SF1'), L('SF2'), [3, 4]),
 ];
 
-const TEMPLATES: Record<BracketShape, Record<number, Spec[]>> = {
+const TEMPLATES: Record<Exclude<BracketShape, 'placements'>, Record<number, Spec[]>> = {
   // Knockout only: nobody is knocked out of the schedule early.
   full: {
     8: [
@@ -136,6 +138,37 @@ const TEMPLATES: Record<BracketShape, Record<number, Spec[]>> = {
   },
 };
 
+export function playoffShape(format: PlayoffFormat): BracketShape {
+  if (format === 'traditional') return 'full';
+  return format === 'placements' ? 'placements' : 'split';
+}
+
+function placementGames(teamCount: number): Spec[] {
+  const pairs: Spec[] = [];
+  if (teamCount === 7) {
+    // All seven teams get a place. Seeds 6 and 7 play for the right to face seed 5.
+    pairs.push(game('P6', 1, 'placement', '6th–7th play-in', seed(6), seed(7), undefined, 7));
+    pairs.push(game('P5', 2, 'placement', '5th place', seed(5), W('P6'), [5, 6]));
+    teamCount = 4;
+  }
+  for (let place = teamCount - 1; place >= 1; place -= 2) {
+    pairs.push(game(`P${place}`, 1, place === 1 ? 'knockout' : 'placement',
+      place === 1 ? 'Final' : `${place}${place === 3 ? 'rd' : 'th'} place`,
+      seed(place), seed(place + 1), [place, place + 1]));
+  }
+  return pairs;
+}
+
+function bracketSpecs(shape: BracketShape, teamCount: number): Spec[] {
+  return shape === 'placements' ? placementGames(teamCount) : TEMPLATES[shape][teamCount];
+}
+
+export function playoffGameCount(format: PlayoffFormat, teamCount: number): number | null {
+  return teamCount >= MIN_TEAMS && teamCount <= MAX_TEAMS
+    ? bracketSpecs(playoffShape(format), teamCount).length
+    : null;
+}
+
 /** Teams in a random order, for seeding a knockout-only bracket. */
 export function randomSeeds(teamIds: readonly string[], rng?: Rng): string[] {
   return shuffle(teamIds, rng);
@@ -149,7 +182,7 @@ export function generateBracket(opts: { seeds: readonly string[]; shape: Bracket
   }
   if (new Set(seeds).size !== n) throw new Error('Seeds must be distinct');
 
-  const specs = TEMPLATES[shape][n];
+  const specs = bracketSpecs(shape, n);
   const games: PlanGame[] = specs.map((s) => ({
     key: s.key,
     stage: s.stage,

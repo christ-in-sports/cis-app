@@ -16,6 +16,7 @@
 import { z } from 'zod';
 
 import { LEAGUE_STRUCTURES } from '@/lib/competition/fixtures';
+import { PLAYOFF_FORMATS } from '@/lib/competition/bracket';
 import { isKnownSport } from '@/lib/competition/scores';
 import { DIVISIONS } from '@/lib/validation/kid';
 
@@ -89,6 +90,9 @@ export const saveSportBlockSchema = z
 export type SaveSportBlockInput = z.infer<typeof saveSportBlockSchema>;
 
 export const blockIdSchema = z.object({ blockId: id });
+export const generateKnockoutSchema = blockIdSchema.extend({
+  playoffFormat: z.enum(PLAYOFF_FORMATS).optional(),
+});
 
 export const gameIdSchema = z.object({ gameId: id });
 

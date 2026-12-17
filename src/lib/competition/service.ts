@@ -24,12 +24,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { SaveSportBlockInput, ScheduleGameDayInput } from '@/lib/validation/competition';
 
-import { generateBracket, randomSeeds, validateBracket, type BracketShape } from './bracket';
+import { generateBracket, playoffShape, randomSeeds, validateBracket, type BracketShape, type PlayoffFormat } from './bracket';
 import {
   assertTeamCount,
   generateLeague,
   MAX_TEAMS,
   MIN_TEAMS,
+  OPENING_GROUP_GAME_COUNT,
   type GroupLabel,
   type LeagueStructure,
 } from './fixtures';
@@ -41,9 +42,11 @@ import {
   toClearItems,
   toScheduleItems,
   toSchedulableGames,
+  toMinutes,
   type LeagueGame,
   type RpcGame,
 } from './plan';
+import { usesTwoSundayRotation } from './playoffs';
 import type { Rng } from './rng';
 import { scheduleDay } from './scheduler';
 import {
@@ -85,13 +88,14 @@ interface GameRow {
   status: 'scheduled' | 'completed';
   scheduled_date: string | null;
   group_label: GroupLabel | null;
+  winner_place: number | null;
   winner_to_game_id: string | null;
   loser_to_game_id: string | null;
 }
 
 const BLOCK_COLUMNS = 'id, season_id, division, sport, format, league_structure, status, settings';
 const GAME_COLUMNS =
-  'id, sport_block_id, home_team_id, away_team_id, stage, round, status, scheduled_date, group_label, winner_to_game_id, loser_to_game_id';
+  'id, sport_block_id, home_team_id, away_team_id, stage, round, status, scheduled_date, group_label, winner_place, winner_to_game_id, loser_to_game_id';
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -310,7 +314,8 @@ export function generateLeagueFixtures(db: Db, blockId: string, opts: { rng?: Rn
     const league = generateLeague(
       teams.map((t) => t.id),
       block.league_structure ?? 'round_robin',
-      opts.rng
+      opts.rng,
+      usesTwoSundayRotation(block, teams.length)
     );
     return { games: await createGames(db, blockId, leagueToRpc(league.fixtures)) };
   });
@@ -322,7 +327,7 @@ export function generateLeagueFixtures(db: Db, blockId: string, opts: { rng?: Rn
  * league game has a result and seeds from the final table (for two groups, the
  * two tables woven together so the groups meet in the semi-finals).
  */
-export function generateKnockout(db: Db, blockId: string, opts: { rng?: Rng } = {}) {
+export function generateKnockout(db: Db, blockId: string, opts: { rng?: Rng; playoffFormat?: PlayoffFormat } = {}) {
   return guard(async () => {
     const block = await loadBlock(db, blockId);
     if (block.format === 'league') bail('A league-only block has no knockout stage.');
@@ -331,6 +336,7 @@ export function generateKnockout(db: Db, blockId: string, opts: { rng?: Rng } = 
     let shape: BracketShape;
 
     if (block.format === 'knockout') {
+      if (opts.playoffFormat && opts.playoffFormat !== 'traditional') bail('This playoff format needs league standings.');
       if (block.status !== 'setup') bail('This block already has games. Reset it to generate them again.');
       const teams = await loadTeams(db, block);
       requireTeamCount(block, teams);
@@ -344,6 +350,7 @@ export function generateKnockout(db: Db, blockId: string, opts: { rng?: Rng } = 
       if (block.status !== 'league') bail('The knockout stage has already been created.');
 
       const league = await loadLeague(db, blockId);
+      if (league.games.length === 0) bail('Generate the league fixtures first.');
       if (league.open > 0) {
         bail(
           `${league.open} league game${league.open === 1 ? '' : 's'} still need${league.open === 1 ? 's' : ''} a result before the knockout stage can be created.`
@@ -356,7 +363,8 @@ export function generateKnockout(db: Db, blockId: string, opts: { rng?: Rng } = 
         games: league.games,
         results: league.results,
       });
-      shape = 'split';
+      shape = playoffShape(opts.playoffFormat ??
+        (usesTwoSundayRotation(block, league.teams.length) ? 'placements' : 'tiers'));
     }
 
     const plan = generateBracket({ seeds, shape });
@@ -495,9 +503,32 @@ export function scheduleGameDay(db: Db, input: ScheduleGameDayInput) {
     );
     // Feeders come from all of the block's games, since a feeder already played
     // or scheduled elsewhere still shapes what the scheduler may do.
-    const games = toSchedulableGames(blockGames).filter((g) => toPlace.has(g.id));
+    const league = blockGames.filter((g) => g.stage === 'league');
+    const playoffs = blockGames.filter((g) => g.stage !== 'league');
+    const twoSundays = usesTwoSundayRotation(block,
+      new Set(league.flatMap(g => [g.home_team_id, g.away_team_id])).size);
+    const inOrder = twoSundays && (block.status === 'league' || playoffs.length === 3);
+    let orderedGames = blockGames;
+    if (inOrder && block.status === 'league') {
+      orderedGames = [...league].sort((a, b) =>
+        a.round - b.round || (a.group_label ?? '').localeCompare(b.group_label ?? ''));
+      const opening = orderedGames.slice(0, OPENING_GROUP_GAME_COUNT);
+      const earlierDay = league.some(game => game.scheduled_date && game.scheduled_date < input.date);
+      const scoredWithoutSchedule = opening.every(game => game.status === 'completed' && !game.scheduled_date);
+      if (!earlierDay && !scoredWithoutSchedule) {
+        orderedGames = opening;
+      }
+    } else if (inOrder) {
+      orderedGames = [...playoffs].sort((a, b) => (b.winner_place ?? 0) - (a.winner_place ?? 0));
+    }
+    const games = toSchedulableGames(orderedGames).filter((g) => toPlace.has(g.id));
+    const leagueIds = new Set(league.map(g => g.id));
+    const leagueEnds = (dayRows ?? []).filter(g => g.scheduled_time && leagueIds.has(g.id))
+      .map(g => toMinutes(g.scheduled_time!) + gameMinutes);
+    const start = toMinutes(input.startTime);
+    const firstPlayoffSlot = 1 + Math.ceil((Math.max(start, ...leagueEnds) - start) / gameMinutes);
 
-    const result = scheduleDay({ slots: input.slots, courts: input.courts, games, placed });
+    const result = scheduleDay({ slots: input.slots, courts: input.courts, games, placed, firstPlayoffSlot, inOrder });
     if (result.assignments.length > 0) {
       const items = toScheduleItems(result.assignments, {
         date: input.date,
@@ -510,7 +541,7 @@ export function scheduleGameDay(db: Db, input: ScheduleGameDayInput) {
 
     return {
       placed: result.assignments.length,
-      unplaced: result.unplaced.length,
+      unplaced: toPlace.size - result.assignments.length,
       openCells: result.openCells,
     };
   });
