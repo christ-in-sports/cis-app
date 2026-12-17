@@ -14,6 +14,7 @@ import { ChoiceGroup, Field, TextInput } from '@/components/cis/form';
 import { LockedField } from '@/components/cis/manage-parts';
 import { DIVISION_NAME, DIVISION_ORDER, sportLabel } from '@/lib/competition/labels';
 import { formatNote, lockedNote } from '@/lib/competition/manage';
+import { seasonGameMinutes } from '@/lib/competition/playoffs';
 import { SPORTS, isKnownSport, sportSettings, type KnownSport } from '@/lib/competition/scores';
 
 import { saveSportBlock } from '../actions';
@@ -65,6 +66,7 @@ export function BlockForm({
   const set = <K extends keyof BlockFormValues>(key: K, value: BlockFormValues[K]) => setV((p) => ({ ...p, [key]: value }));
   const known = isKnownSport(v.sport);
   const defaults = known ? sportSettings(v.sport) : {};
+  const newGameMinutes = !editing && v.sport === 'basketball' ? seasonGameMinutes(v.division, v.sport) : undefined;
   const num = (text: string) => (text === '' ? undefined : Number(text));
 
   const save = () =>
@@ -79,7 +81,7 @@ export function BlockForm({
         startsOn: v.startsOn || null,
         endsOn: v.endsOn || null,
         settings: {
-          gameMinutes: v.settings.gameMinutes,
+          gameMinutes: v.settings.gameMinutes ?? newGameMinutes,
           ...(v.sport === 'volleyball' ? { maxSets: v.settings.maxSets } : {}),
           ...(v.sport === 'dodgeball' ? { maxRounds: v.settings.maxRounds } : {}),
         },
@@ -164,7 +166,7 @@ export function BlockForm({
               inputMode="numeric"
               min={5}
               max={180}
-              placeholder={String(defaults.gameMinutes ?? 20)}
+              placeholder={String(newGameMinutes ?? defaults.gameMinutes ?? 20)}
               value={v.settings.gameMinutes ?? ''}
               onChange={(e) => set('settings', { ...v.settings, gameMinutes: num(e.target.value) })}
             />

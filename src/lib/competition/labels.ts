@@ -111,6 +111,9 @@ export function blockTitle(division: keyof typeof DIVISION_NAME, sport: string):
 const COLUMN_WORDS: Record<string, { difference: string; scored: string }> = {
   soccer: { difference: 'goal difference', scored: 'goals scored' },
   basketball: { difference: 'point difference', scored: 'points scored' },
+  frisbee: { difference: 'point difference', scored: 'points scored' },
+  handball: { difference: 'goal difference', scored: 'goals scored' },
+  chairball: { difference: 'point difference', scored: 'points scored' },
   volleyball: { difference: 'set difference', scored: 'sets won' },
   dodgeball: { difference: 'round difference', scored: 'rounds won' },
 };

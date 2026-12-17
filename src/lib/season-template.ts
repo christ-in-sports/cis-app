@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { generateBracket, playoffShape, type PlayoffFormat } from './competition/bracket';
+import { OPENING_GROUP_GAME_COUNT, twoSundayFixtures } from './competition/fixtures';
+import { COACH_ACTIVITY, playingAreas, seasonGameMinutes } from './competition/playoffs';
+import { scheduleDay, type SchedulableGame } from './competition/scheduler';
 
 export const division = z.enum(['juniors', 'ambassadors']);
 export type Division = z.infer<typeof division>;
@@ -7,6 +11,7 @@ const clock = z.iso.time({ precision: -1 });
 const slot = z.object({
   start: clock, end: clock, activity: text,
   teams: z.tuple([text, text, text, text]),
+  matchLabels: z.tuple([text, text]).optional(),
 });
 export type Slot = z.infer<typeof slot>;
 export const storedSheet = z.object({
@@ -57,23 +62,43 @@ export function activity(start: number, end: number, title: string): Slot {
   return { start: time(start), end: time(end), activity: title, teams: ['', '', '', ''] };
 }
 
-// Fifteen unique pairings. The first three slots match the opening basketball plan.
-const doubleCourt = ['1234', '4562', '6135', '1324', '1456', '23', '1536', '2546'];
-const single = ['12','34','56','13','25','46','15','24','36','14','26','35','16','23','45'];
+const templateTeams = ['Team 1', 'Team 2', 'Team 3', 'Team 4', 'Team 5', 'Team 6'];
+const groupFixtures = twoSundayFixtures({ A: templateTeams.slice(0, 3), B: templateTeams.slice(3) });
+type PlannedGame = SchedulableGame & { label: string; displayTeams: [string, string] };
 
-export function season(group: Division): SheetData[] {
-  const counts = new Map<string, number>();
-  const gameWeeks = new Map<string, number>();
-  for (const [both, junior] of calendar) {
-    const sport = group === 'juniors' && junior ? junior : both;
-    gameWeeks.set(sport, (gameWeeks.get(sport) ?? 0) + 1);
+function tournamentGames(format: PlayoffFormat): PlannedGame[] {
+  const seeds = ['Group A 1st', 'Group B 1st', 'Group A 2nd', 'Group B 2nd', 'Group A 3rd', 'Group B 3rd'];
+  const bracket = generateBracket({ seeds, shape: playoffShape(format) });
+  const names = new Map(bracket.map(g => [g.key, {
+    teams: [g.home ?? '', g.away ?? ''] as [string, string], feeders: [] as string[],
+  }]));
+  for (const game of bracket) {
+    for (const [outcome, exit] of [['Winner', game.winnerTo], ['Loser', game.loserTo]] as const) {
+      if (!exit) continue;
+      const target = names.get(exit.key)!;
+      target.teams[exit.slot === 'home' ? 0 : 1] = `${outcome} of ${game.label}`;
+      target.feeders.push(game.key);
+    }
   }
-  return calendar.map(([both, junior], i) => {
+  return [
+    ...groupFixtures.map((g, index): PlannedGame => ({
+      ...g, id: `L${index + 1}`, stage: 'league', label: `Group ${g.group} league`,
+      displayTeams: [g.home, g.away],
+    })),
+    ...bracket.map((g): PlannedGame => ({
+      ...g, id: g.key, feeders: names.get(g.key)!.feeders, displayTeams: names.get(g.key)!.teams,
+    })),
+  ];
+}
+
+export function seasonPlan(group: Division, format: PlayoffFormat = 'placements') {
+  const remaining = new Map<string, PlannedGame[]>();
+  const weeks = calendar.map(([both, junior], i) => {
     const sport = group === 'juniors' && junior ? junior : both;
     const date = new Date(Date.UTC(2027, 0, 3 + i * 7)).toISOString().slice(0, 10);
-    const two = group === 'juniors' ? sport !== 'Frisbee' : sport === 'Dodgeball';
+    const courtCount = playingAreas(group, sport);
     const venue = /Soccer|Frisbee/.test(sport) ? 'Field' : 'Court';
-    const courts = two ? [venue + ' 1', venue + ' 2'] : [venue + ' 1'];
+    const courts = Array.from({ length: courtCount }, (_, court) => `${venue} ${court + 1}`);
     const rows: Slot[] = [];
     const plan = { date, sport, courts, rows };
     if (sport === 'Off') return plan;
@@ -82,39 +107,58 @@ export function season(group: Division): SheetData[] {
       rows.push(activity(760, 880, sport));
     } else if (sport.startsWith('Pre-')) {
       rows.push(activity(760, 775, 'Team huddle'), activity(775, 825, 'Drills'),
-        activity(825, 830, 'Water break'), activity(830, 880, 'Coach-led practice'));
+        activity(825, 830, 'Water break'), activity(830, 880, COACH_ACTIVITY));
     } else {
-      const week = counts.get(sport) ?? 0;
-      counts.set(sport, week + 1);
-      if (!i) rows.push(activity(760, 790, 'Get to know teams'), activity(790, 820, 'Drills / huddle'));
-      else rows.push(activity(760, 775, 'Team huddle'), activity(775, 780, 'Setup'));
-      const rotation = two ? doubleCourt : single;
-      const weeks = gameWeeks.get(sport) ?? 1;
-      let offset = Math.ceil(week * rotation.length / weeks);
-      let end = Math.ceil((week + 1) * rotation.length / weeks);
-      let gameMinutes = 20;
-      if (sport === 'Basketball') {
-        // Opening day has a one-hour game window after drills.
-        const openingSlots = two ? 3 : 6;
-        offset = week === 0 ? 0 : openingSlots;
-        end = week === 0 ? openingSlots : rotation.length;
-        gameMinutes = two ? 20 : 10;
-      } else if (sport === 'Frisbee') {
-        gameMinutes = 12;
+      const opening = !remaining.has(sport);
+      const games = remaining.get(sport) ?? tournamentGames(format);
+      const minutes = seasonGameMinutes(group, sport);
+      const gameStart = i === 0 ? 820 : 780;
+      if (!games.length) {
+        rows.push(activity(760, 880, COACH_ACTIVITY));
+      } else {
+        if (i === 0) rows.push(activity(760, 790, 'Get to know teams'), activity(790, 820, 'Drills / huddle'));
+        else rows.push(activity(760, 775, 'Team huddle'), activity(775, 780, 'Setup'));
+        const slots = Math.floor((880 - gameStart) / minutes);
+        const groupGames = games.filter(g => g.stage === 'league');
+        const matches = scheduleDay({
+          slots, courts: courtCount,
+          games: opening ? groupGames.slice(0, OPENING_GROUP_GAME_COUNT) : groupGames,
+          inOrder: true,
+        }).assignments;
+        const lastLeagueSlot = Math.max(0, ...matches.map(a => a.slot));
+        if (!opening && matches.length === groupGames.length) {
+          matches.push(...scheduleDay({
+            slots, courts: courtCount, games: games.filter(g => g.stage !== 'league'),
+            firstPlayoffSlot: lastLeagueSlot + 1, inOrder: format === 'placements',
+          }).assignments);
+        }
+        const byId = new Map(games.map(g => [g.id, g]));
+        const scheduled = new Set(matches.map(a => a.gameId));
+        remaining.set(sport, games.filter(g => !scheduled.has(g.id)));
+        let next = gameStart;
+        for (let slot = 1; slot <= Math.max(0, ...matches.map(a => a.slot)); slot++) {
+          const row = activity(next, next + minutes, COACH_ACTIVITY);
+          for (const match of matches.filter(a => a.slot === slot)) {
+            const game = byId.get(match.gameId)!;
+            const position = (match.court - 1) * 2;
+            row.teams[position] = game.displayTeams[0];
+            row.teams[position + 1] = game.displayTeams[1];
+            row.matchLabels ??= ['', ''];
+            row.matchLabels[match.court - 1] = game.label;
+            row.activity = '';
+          }
+          rows.push(row);
+          next += minutes;
+        }
+        if (next < 880) rows.push(activity(next, 880, COACH_ACTIVITY));
       }
-      const matches = rotation.slice(offset, end);
-      const firstGame = i === 0 ? 820 : 780;
-      for (const [index, pairs] of matches.entries()) {
-        const start = firstGame + index * gameMinutes;
-        const game = activity(start, start + gameMinutes, '');
-        [...pairs].forEach((team, position) => { game.teams[position] = 'Team ' + team; });
-        rows.push(game);
-      }
-      const afterGames = firstGame + matches.length * gameMinutes;
-      if (afterGames < 880) rows.push(activity(afterGames, 880, 'Team practice'));
-
     }
     rows.push(activity(880, 885, 'Pray and chant'));
     return plan;
   });
+  return {
+    weeks,
+    unscheduled: Object.fromEntries([...remaining].filter(([, games]) => games.length)
+      .map(([sport, games]) => [sport, games.map(g => g.label)])),
+  };
 }

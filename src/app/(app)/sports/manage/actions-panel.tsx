@@ -15,9 +15,12 @@ import { PrimaryButton, SecondaryButton, dangerButtonClasses, primaryButtonClass
 import { Icon } from '@/components/cis/icon';
 import { ActionNote, ResultStrip } from '@/components/cis/manage-parts';
 import { FieldError } from '@/components/cis/form';
+import { PlayoffFormatSelect } from '@/components/cis/playoff-format-select';
+import { PLAYOFF_FORMATS, playoffGameCount, type PlayoffFormat } from '@/lib/competition/bracket';
 import { fixturePreview, type ManageActions } from '@/lib/competition/manage';
 import type { BlockRecord } from '@/lib/competition/types';
 import { plural } from '@/lib/competition/labels';
+import { PLAYOFF_DETAILS } from '@/lib/competition/playoffs';
 
 import { completeSportBlock, generateKnockout, generateLeagueFixtures } from '../actions';
 
@@ -29,6 +32,7 @@ export function ActionsPanel({
   actions,
   primary,
   preview,
+  playoffOptions,
   viewPlaces,
 }: {
   blockId: string;
@@ -36,12 +40,14 @@ export function ActionsPanel({
   actions: ManageActions;
   primary: Key;
   preview: { block: Pick<BlockRecord, 'format' | 'league_structure'>; teamCount: number } | null;
+  playoffOptions: { teamCount: number; initial: PlayoffFormat } | null;
   viewPlaces: string | null;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [playoffFormat, setPlayoffFormat] = useState<PlayoffFormat>(playoffOptions?.initial ?? 'tiers');
 
   const run = (job: () => Promise<{ ok: true; games?: number } | { ok: false; error: string }>, say: (games?: number) => string) =>
     start(async () => {
@@ -108,7 +114,11 @@ export function ActionsPanel({
         actions.generate,
         actions.generate.enabled ? open('generate', actions.generate.label, generate) : locked(actions.generate.label)
       )}
-      {preview && actions.generate.enabled ? <ActionNote>{fixturePreview(preview.block, preview.teamCount)}</ActionNote> : null}
+      {preview && actions.generate.enabled ? <ActionNote>
+        {preview.block.format === 'knockout'
+          ? `Traditional playoffs · ${plural(playoffGameCount('traditional', preview.teamCount) ?? 0, 'game')}.`
+          : fixturePreview(preview.block, preview.teamCount)}
+      </ActionNote> : null}
 
       {row(
         'schedule',
@@ -134,11 +144,19 @@ export function ActionsPanel({
           </SecondaryButton>
         )
       )}
+      {playoffOptions && actions.knockout.enabled ? <div className="pt-4">
+        <PlayoffFormatSelect teamCount={playoffOptions.teamCount} value={playoffFormat} onChange={setPlayoffFormat} disabled={pending} />
+      </div> : null}
+      {playoffOptions && !actions.knockout.enabled && playoffGameCount('traditional', playoffOptions.teamCount) !== null ? (
+        <ActionNote>{PLAYOFF_FORMATS.map(format =>
+          `${PLAYOFF_DETAILS[format].label} · ${plural(playoffGameCount(format, playoffOptions.teamCount)!, 'game')}`
+        ).join(' / ')}</ActionNote>
+      ) : null}
       {row(
         'knockout',
         actions.knockout,
         actions.knockout.enabled ? (
-          open('knockout', 'Generate knockout', () => run(() => generateKnockout({ blockId }), (n) => `Knockout generated. ${plural(n ?? 0, 'game')}, none scheduled yet.`))
+          open('knockout', 'Generate knockout', () => run(() => generateKnockout({ blockId, playoffFormat }), (n) => `Knockout generated. ${plural(n ?? 0, 'game')}, none scheduled yet.`))
         ) : (
           locked('Generate knockout', 'knockout')
         )

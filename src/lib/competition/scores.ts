@@ -85,6 +85,9 @@ const pointsSport = (
 export const SPORTS = {
   soccer: pointsSport('Soccer', { difference: 'GD', scored: 'GF' }, 20),
   basketball: pointsSport('Basketball', { difference: 'PD', scored: 'PF' }, 20),
+  frisbee: pointsSport('Frisbee', { difference: 'PD', scored: 'PF' }, 12),
+  handball: pointsSport('Handball', { difference: 'GD', scored: 'GF' }, 20),
+  chairball: pointsSport('Chairball', { difference: 'PD', scored: 'PF' }, 20),
   volleyball: {
     label: 'Volleyball',
     schema: volleyballDetails,

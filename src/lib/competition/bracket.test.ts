@@ -1,6 +1,7 @@
 import { seededRng } from './rng';
 import {
   generateBracket,
+  playoffGameCount,
   randomSeeds,
   validateBracket,
   type BracketShape,
@@ -9,7 +10,7 @@ import {
 
 const seeds = (n: number) => Array.from({ length: n }, (_, i) => `s${i + 1}`);
 const CONFIGS: [number, BracketShape][] = [6, 7, 8].flatMap((n) =>
-  (['full', 'split'] as const).map((shape): [number, BracketShape] => [n, shape])
+  (['full', 'split', 'placements'] as const).map((shape): [number, BracketShape] => [n, shape])
 );
 
 /**
@@ -105,6 +106,20 @@ describe('prototype bugs', () => {
 });
 
 describe('seeding', () => {
+  it('pairs the same group finishers for all three places in playing order', () => {
+    const games = generateBracket({ seeds: ['A1', 'B1', 'A2', 'B2', 'A3', 'B3'], shape: 'placements' });
+    expect(games.map(g => [g.home, g.away, g.winnerPlace, g.loserPlace])).toEqual([
+      ['A3', 'B3', 5, 6], ['A2', 'B2', 3, 4], ['A1', 'B1', 1, 2],
+    ]);
+  });
+
+  it.each([[6, 7, 3, 5], [7, 9, 4, 6], [8, 12, 4, 8]])(
+    'reports game counts for %i teams', (teams, traditional, placements, tiers) => {
+      expect(playoffGameCount('traditional', teams)).toBe(traditional);
+      expect(playoffGameCount('placements', teams)).toBe(placements);
+      expect(playoffGameCount('tiers', teams)).toBe(tiers);
+    }
+  );
   it('puts byes straight into the next game, not into a fake game', () => {
     const games = generateBracket({ seeds: seeds(6), shape: 'full' });
     expect(games.find((g) => g.key === 'SF1')!.home).toBe('s1');

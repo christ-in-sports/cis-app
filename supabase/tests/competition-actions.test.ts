@@ -397,6 +397,47 @@ describe('a league-only block', () => {
 // ---------------------------------------------------------------------------
 
 describe('a league then knockout block played in two groups', () => {
+  it.each([
+    ['ambassadors', 1, 5, ['2030-03-17', '2030-03-24'], ['13:40:00', '14:00:00', '14:20:00']],
+    ['juniors', 2, 3, ['2030-04-07', '2030-04-14'], ['13:20:00', '13:20:00', '13:40:00']],
+  ] as const)('fills two %s Sundays on %i courts in league and placement order', async (division, courts, finalSlots, dates, times) => {
+    const { season, teams } = await makeSeason({ [division]: 6 });
+    current = await makeUser(['program']);
+    const blockId = await newBlock(season, {
+      division, sport: 'soccer', format: 'league_knockout', leagueStructure: 'groups',
+    });
+    expect(await generateLeagueFixtures({ blockId })).toEqual({ ok: true, games: 6 });
+    // Leave the same generous window on both Sundays. The first still holds only four games.
+    const first = { blockId, date: dates[0], startTime: '13:00', slots: finalSlots, courts };
+    const second = { ...first, date: dates[1] };
+    expect(await scheduleGameDay(first)).toMatchObject({ ok: true, placed: 4, unplaced: 2 });
+    expect(await scheduleGameDay(first)).toMatchObject({ ok: true, placed: 0, unplaced: 2 });
+    expect(await scheduleGameDay(second)).toMatchObject({ ok: true, placed: 2, unplaced: 0 });
+
+    const league = await gamesOf(blockId);
+    const scheduledOrder = (a: Game, b: Game) =>
+      (a.scheduled_date! + a.scheduled_time!).localeCompare(b.scheduled_date! + b.scheduled_time!) || a.court! - b.court!;
+    const ordered = league.sort(scheduledOrder);
+    expect(ordered.map(g => [g.label, g.group_label, g.scheduled_date])).toEqual([
+      ['Round 1', 'A', first.date], ['Round 1', 'B', first.date],
+      ['Round 2', 'A', first.date], ['Round 2', 'B', first.date],
+      ['Round 3', 'A', second.date], ['Round 3', 'B', second.date],
+    ]);
+
+    await recordAll(league, g => lowerIndexWins(teams[division], g));
+    expect(await generateKnockout({ blockId })).toEqual({ ok: true, games: 3 });
+    expect(await scheduleGameDay(second)).toMatchObject({ ok: true, placed: 3, unplaced: 0 });
+    const playoffs = (await gamesOf(blockId)).filter(g => g.stage !== 'league').sort(scheduledOrder);
+    expect(playoffs.map(g => [g.label, g.scheduled_date, g.scheduled_time])).toEqual([
+      ['5th place', second.date, times[0]],
+      ['3rd place', second.date, times[1]],
+      ['Final', second.date, times[2]],
+    ]);
+    await playOut(blockId);
+    expect(await completeSportBlock({ blockId })).toMatchObject({ ok: true });
+    expect((await placesOf(blockId)).map(p => p.place)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
   it('seeds the bracket from both group tables and finishes with places 1 to 8', async () => {
     const { season, teams } = await makeSeason({ ambassadors: 8 });
     current = await makeUser(['program']);

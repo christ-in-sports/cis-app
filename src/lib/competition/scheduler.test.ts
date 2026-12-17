@@ -113,6 +113,23 @@ describe('scheduleDay', () => {
     expect(assignments[0].gameId).toBe('lg');
   });
 
+  it('leaves early vacancies open and schedules placement games before the final', () => {
+    const games: SchedulableGame[] = [
+      { id: 'fifth', home: 'a3', away: 'b3', stage: 'placement', round: 1 },
+      { id: 'third', home: 'a2', away: 'b2', stage: 'placement', round: 1 },
+      { id: 'final', home: 'a1', away: 'b1', stage: 'knockout', round: 1 },
+    ];
+    const { assignments } = scheduleDay({
+      slots: 5, courts: 1, games, firstPlayoffSlot: 3, inOrder: true,
+      placed: [{ id: 'league', home: 'a1', away: 'a3', slot: 2, court: 1 }],
+    });
+    expect(assignments).toEqual([
+      { gameId: 'fifth', slot: 3, court: 1 },
+      { gameId: 'third', slot: 4, court: 1 },
+      { gameId: 'final', slot: 5, court: 1 },
+    ]);
+  });
+
   it('puts a waiting game strictly after every game that feeds it', () => {
     const bracket = generateBracket({ seeds: teams(8), shape: 'split' });
     const idOf = (key: string) => `K-${key}`;

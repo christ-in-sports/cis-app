@@ -9,7 +9,7 @@ import {
 } from './scores';
 
 describe('parseDetails', () => {
-  it.each(['soccer', 'basketball'])('reads goals or points for %s', (sport) => {
+  it.each(['soccer', 'basketball', 'frisbee', 'handball', 'chairball'])('reads goals or points for %s', (sport) => {
     expect(parseDetails(sport, { home: 3, away: 1 })).toEqual({
       ok: true,
       details: { home: 3, away: 1 },

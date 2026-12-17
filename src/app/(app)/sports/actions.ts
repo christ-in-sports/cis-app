@@ -37,6 +37,7 @@ import {
   clearGameDaySchema,
   firstIssue,
   gameIdSchema,
+  generateKnockoutSchema,
   recordResultSchema,
   saveSportBlockSchema,
   scheduleGameDaySchema,
@@ -89,7 +90,8 @@ export async function generateLeagueFixtures(input: unknown) {
 
 /** Creates the knockout stage, seeded from the finished league or at random. */
 export async function generateKnockout(input: unknown) {
-  return run(blockIdSchema, input, (db, { blockId }) => generateKnockoutOp(db, blockId));
+  return run(generateKnockoutSchema, input, (db, { blockId, playoffFormat }) =>
+    generateKnockoutOp(db, blockId, { playoffFormat }));
 }
 
 /** Records or corrects a game's result; the winner and loser advance in the same transaction. */

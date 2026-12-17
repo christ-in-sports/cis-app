@@ -28,18 +28,20 @@ export function ScheduleDayForm({
   backHref,
   unscheduled,
   defaultDate,
+  defaults,
 }: {
   blockId: string;
   backHref: string;
   unscheduled: number;
   defaultDate: string;
+  defaults: { startTime: string; slots: number; courts: number; twoSundays: boolean };
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [date, setDate] = useState(defaultDate);
-  const [time, setTime] = useState('09:00');
-  const [slots, setSlots] = useState('3');
-  const [courts, setCourts] = useState('2');
+  const [time, setTime] = useState(defaults.startTime);
+  const [slots, setSlots] = useState(String(defaults.slots));
+  const [courts, setCourts] = useState(String(defaults.courts));
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ placed: number; unplaced: number } | null>(null);
 
@@ -76,6 +78,10 @@ export function ScheduleDayForm({
           {slotCount > 0 ? (
             <p className="text-cis-sm font-bold leading-[1.45] text-cis-ink-muted">{capacityText(slotCount, Number(courts), unscheduled)}</p>
           ) : null}
+          {defaults.twoSundays ? <p className="text-cis-sm text-cis-ink-muted">
+            Schedule four league games on Sunday 1 and two on Sunday 2. After scoring the league, generate
+            the placement games and schedule the same Sunday 2 window again. Use the remaining time for coach involvement.
+          </p> : null}
         </FormSection>
         {done ? (
           <div className="mt-4">
