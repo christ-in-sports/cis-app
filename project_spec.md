@@ -268,8 +268,9 @@ Divisions (`juniors` / `ambassadors`) are an attribute on `Registration` and `Te
 CISers CSV export asks for Juniors only, Ambassadors only, or both. It uses the full
 current-season roster regardless of page filters and table sort, ordered by division
 (Juniors before Ambassadors), numeric grade ascending, then first name and last name
-ascending. The download keeps the existing roster columns and identifies the division
-choice in its filename.
+ascending. The columns are every field a kid's details panel shows: the kid and contact
+fields, then top sports, outside league and sports, Sundays missed, and the consent date. For a Director or Admin it adds the amount paid, the payment methods and whether
+the fee is still owed (`roster-csv.ts`). The filename names the division choice.
 
 ### 2027 season templates
 

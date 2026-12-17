@@ -1112,7 +1112,7 @@ export default function RegistrationsClient({
           "get the roster out" already is. Admin-only, matching the import
           page's own gate. */}
       <div className="flex flex-col gap-cis-2 sm:flex-row">
-        <RosterExport rows={rows} />
+        <RosterExport rows={rows} isAdmin={isAdmin} />
         {isAdmin && (
           <Link href="/admin/imports" className={`${secondaryButtonClasses} w-full sm:flex-1`}>
             Import from CSV
