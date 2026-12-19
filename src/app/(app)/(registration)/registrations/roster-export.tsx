@@ -8,6 +8,7 @@ import { ChoiceGroup } from '@/components/cis/form';
 import { compareText } from '@/lib/table-sort';
 import type { Division } from '@/lib/attendance';
 import type { RosterEntry } from './registrations-client';
+import { rosterCsvTable } from './roster-csv';
 
 type ExportDivision = Division | 'both';
 
@@ -17,8 +18,11 @@ const CHOICES = [
   { value: 'both', label: 'Both' },
 ] as const;
 
-/** Export the selected divisions from the full season roster, independent of table filters. */
-export function RosterExport({ rows }: { rows: readonly RosterEntry[] }) {
+/**
+ * Export the selected divisions from the full season roster, independent of
+ * table filters. Columns: `roster-csv.ts`.
+ */
+export function RosterExport({ rows, isAdmin }: { rows: readonly RosterEntry[]; isAdmin: boolean }) {
   const [open, setOpen] = useState(false);
   const [division, setDivision] = useState<ExportDivision>('both');
   const selected = rows
@@ -31,19 +35,9 @@ export function RosterExport({ rows }: { rows: readonly RosterEntry[] }) {
     );
 
   function download() {
-    const csv = Papa.unparse({
-      fields: [
-        'first_name', 'last_name', 'dob', 'gender', 'grade', 'division', 'tshirt_size',
-        'home_address', 'email', 'phone', 'guardian_name', 'guardian_phone',
-        'guardian_email', 'emergency_contact_name', 'emergency_contact_phone', 'allergies',
-      ],
-      data: selected.map((r) => [
-        r.kid.first_name, r.kid.last_name, r.kid.dob, r.kid.gender, r.grade, r.division,
-        r.tshirt_size, r.kid.home_address, r.kid.email ?? '', r.kid.phone ?? '',
-        r.kid.guardian_name, r.kid.guardian_phone, r.kid.guardian_email,
-        r.kid.emergency_contact_name, r.kid.emergency_contact_phone, r.kid.allergies ?? '',
-      ]),
-    }, { escapeFormulae: true });
+    const csv = Papa.unparse(rosterCsvTable(selected, { includePayments: isAdmin }), {
+      escapeFormulae: true,
+    });
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
     const link = document.createElement('a');
     link.href = url;
