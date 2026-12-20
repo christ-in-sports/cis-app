@@ -7,7 +7,7 @@ import { PrimaryButton, SecondaryButton } from '@/components/cis/button';
 import { PlayoffFormatSelect } from '@/components/cis/playoff-format-select';
 import type { PlayoffFormat } from '@/lib/competition/bracket';
 import { DIVISION_NAME, formatShortDate, formatClockMeridiem, plural } from '@/lib/competition/labels';
-import { seasonPlan, sheet, activity, templateTeamCount, TEMPLATE_VERSION, type Division, type SheetData, type Slot } from '@/lib/season-template';
+import { isAmbassadorsBasketball, seasonPlan, sheet, activity, templateTeamCount, TEMPLATE_VERSION, type Division, type SheetData, type Slot } from '@/lib/season-template';
 import { scheduleCsv } from '@/lib/season-template-export';
 import { saveWeek } from './actions';
 import { MatchLabels } from './match-labels';
@@ -115,6 +115,9 @@ export function Workbook({ saved, edit, initial, teams }: {
       {format && <PlayoffFormatSelect value={format} teamCount={templateTeamCount[group]} onChange={nextFormat => {
         if (go(index)) setFormats(previous => ({ ...previous, [group]: { ...previous[group], [sport]: nextFormat } }));
       }} />}
+      {isAmbassadorsBasketball(group, sport) && <p className="text-cis-sm text-cis-ink-muted">
+        Four friendlies, then seven single-elimination games. Draw all eight playoff seeds at random after the friendlies.
+      </p>}
       {remaining > 0 && <p className="text-cis-sm text-cis-ink-muted">
         {sport} has {plural(remaining, 'game')} to schedule beyond its template Sundays.
       </p>}

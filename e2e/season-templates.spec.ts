@@ -43,7 +43,7 @@ test('Program saves a week that a Director can reopen without changing the other
   await user(DIRECTOR,'director');
   try {
     await db(c => c.query("insert into season_templates (division, week, plan) values ('ambassadors', 3, $1)", [{
-      date: '2027-01-17', sport: 'Basketball', courts: ['Court 1'], templateVersion: 4,
+      date: '2027-01-17', sport: 'Basketball', courts: ['Court 1'], templateVersion: 5,
       rows: [{ start: '13:00', end: '13:10', activity: '', teams: ['Earlier Eagles', 'Earlier Tigers', '', ''] }],
     }]));
     await signIn(page, PROGRAM);
@@ -76,9 +76,10 @@ test('Program saves a week that a Director can reopen without changing the other
     await expect(page.getByLabel('Row 4 Court 2 home')).toHaveValue('Eagles');
     await page.getByRole('button',{name:'Ambassadors',exact:true}).click();
     await expect(page.getByLabel('Row 2 Court 1 home')).toHaveValue('Team 1');
-    await expect(page.getByLabel('Playoff format')).toContainText('Head-to-head placement games · 4 games');
+    await expect(page.getByText('Four friendlies, then seven single-elimination games.', { exact: false })).toBeVisible();
+    await expect(page.getByLabel('Row 6 Court 1 home')).toHaveValue('Draw seed 1');
     await page.getByLabel('Week', { exact: true }).selectOption('2');
-    await expect(page.getByText('Basketball has 5 games to schedule beyond its template Sundays.')).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Final', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'View earlier saved week' }).click();
     const earlier = page.getByRole('dialog', { name: 'Basketball' });
     await expect(earlier.getByText('Earlier Eagles vs Earlier Tigers')).toBeVisible();

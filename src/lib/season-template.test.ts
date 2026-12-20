@@ -64,10 +64,8 @@ it('allows a team to return after sitting out or taking a break', () => {
 it.each(['juniors', 'ambassadors'] as const)('uses one coach block per %s sport and finishes all games that fit', division => {
   const { weeks, unscheduled, playoffFormats } = seasonPlan(division);
   const sports = Object.keys(playoffFormats);
-  expect(sports).toHaveLength(6);
-  expect(unscheduled).toEqual(division === 'juniors' ? {} : {
-    Basketball: ['Group B league', '7th place', '5th place', '3rd place', 'Final'],
-  });
+  expect(sports).toHaveLength(division === 'juniors' ? 6 : 5);
+  expect(unscheduled).toEqual({});
   for (const sport of sports) {
     const plans = weeks.filter(week => week.sport === sport);
     const games = plans.map(plan => plan.rows.flatMap(row => (row.matchLabels ?? []).flatMap((label, court) =>
@@ -77,12 +75,6 @@ it.each(['juniors', 'ambassadors'] as const)('uses one coach block per %s sport 
     const coach = plans.flatMap(plan => plan.rows.filter(row => row.activity === COACH_ACTIVITY));
     expect(coach).toHaveLength(sport === 'Frisbee' ? 0 : 1);
     if (coach.length) expect(coach[0].end).toBe('14:40');
-    if (division === 'ambassadors' && sport === 'Basketball') {
-      expect(games.map(day => day.length)).toEqual([5, 6]);
-      expect(plans.map(plan => plan.rows[1].start)).toEqual(['12:40', '12:40']);
-      expect(new Set(league.flatMap(game => game.teams)).size).toBe(8);
-      continue;
-    }
     const finalsDay = plans.find(plan => plan.rows.some(row => row.matchLabels?.includes('Final')));
     expect(finalsDay?.rows.at(-2)).toMatchObject({ end: '14:40', matchLabels: ['Final', ''] });
     expect(finalsDay?.rows.at(-1)?.activity).toBe('Pray and chant');
@@ -105,6 +97,28 @@ it.each(['juniors', 'ambassadors'] as const)('uses one coach block per %s sport 
       }
     }
   }
+});
+
+it('fits one friendly per Ambassadors Basketball team and a seven-game draw on the two existing Sundays', () => {
+  const { weeks, unscheduled } = seasonPlan('ambassadors', { Basketball: 'tiers' });
+  const [opening, finals] = weeks.filter(week => week.sport === 'Basketball');
+  expect([opening.date, finals.date]).toEqual(['2027-01-03', '2027-01-17']);
+  expect([opening.rows[1].start, finals.rows[1].start]).toEqual(['12:40', '12:40']);
+  const [firstDay, secondDay] = [opening, finals].map(week => week.rows.filter(row => row.teams[0]));
+  expect(firstDay.map(row => row.matchLabels?.[0])).toEqual([
+    'Friendly', 'Friendly', 'Friendly', 'Friendly', 'Quarter-final 1',
+  ]);
+  expect(secondDay.map(row => row.matchLabels?.[0])).toEqual([
+    'Quarter-final 2', 'Quarter-final 3', 'Quarter-final 4', 'Semi-final 1', 'Semi-final 2', 'Final',
+  ]);
+  expect(firstDay.slice(0, 4).flatMap(row => row.teams.slice(0, 2))).toEqual(
+    Array.from({ length: 8 }, (_, index) => `Team ${index + 1}`),
+  );
+  const quarterFinalTeams = [...firstDay.slice(4), ...secondDay.slice(0, 3)].flatMap(row => row.teams.slice(0, 2));
+  expect(quarterFinalTeams.sort()).toEqual(Array.from({ length: 8 }, (_, index) => `Draw seed ${index + 1}`));
+  expect(opening.rows.at(-2)).toMatchObject({ start: '14:20', end: '14:40', activity: COACH_ACTIVITY });
+  expect(finals.rows.at(-2)).toMatchObject({ start: '14:20', end: '14:40', matchLabels: ['Final', ''] });
+  expect(unscheduled.Basketball).toBeUndefined();
 });
 
 it('uses the remaining first-session time for coaches and schedules team practice on other Sundays', () => {
@@ -138,10 +152,14 @@ it.each(PLAYOFF_FORMATS)('accounts for every game in %s templates, including ove
     }
     expect(scheduled.size).toBe(6);
     for (const [sport, count] of scheduled) {
+      if (division === 'ambassadors' && sport === 'Basketball') {
+        expect(count).toBe(11);
+        continue;
+      }
       const groupGames = division === 'juniors' ? 6 : sport === 'Frisbee' ? 8 : 12;
       expect(count + (unscheduled[sport]?.length ?? 0)).toBe(groupGames + playoffGames);
     }
-    if (format === 'placements') expect(Object.keys(unscheduled)).toEqual(division === 'juniors' ? [] : ['Basketball']);
+    if (format === 'placements') expect(unscheduled).toEqual({});
   }
 });
 

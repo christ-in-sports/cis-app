@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { generateBracket, playoffShape, type PlayoffFormat } from './competition/bracket';
+import { generateBracket, playoffShape, type PlanGame, type PlayoffFormat } from './competition/bracket';
 import { OPENING_GROUP_GAME_COUNT, roundRobin, twoSundayFixtures, type LeagueFixture } from './competition/fixtures';
 import { COACH_ACTIVITY, playingAreas } from './competition/playoffs';
 import { scheduleDay, type SchedulableGame } from './competition/scheduler';
@@ -8,7 +8,7 @@ export const division = z.enum(['juniors', 'ambassadors']);
 export type Division = z.infer<typeof division>;
 const text = z.string().max(80);
 const clock = z.iso.time({ precision: -1 });
-export const TEMPLATE_VERSION = 5;
+export const TEMPLATE_VERSION = 6;
 const slot = z.object({
   start: clock, end: clock, activity: text,
   teams: z.tuple([text, text, text, text]),
@@ -70,9 +70,43 @@ const gameMinutes = 20;
 const teamPractice = 'Team practice';
 type PlannedGame = SchedulableGame & { label: string; displayTeams: [string, string] };
 
+export function isAmbassadorsBasketball(division: Division, sport: string): boolean {
+  return division === 'ambassadors' && sport === 'Basketball';
+}
+
+function templateBracket(bracket: PlanGame[]): PlannedGame[] {
+  const names = new Map(bracket.map(g => [g.key, {
+    teams: [g.home ?? '', g.away ?? ''] as [string, string], feeders: [] as string[],
+  }]));
+  for (const game of bracket) {
+    for (const [outcome, exit] of [['Winner', game.winnerTo], ['Loser', game.loserTo]] as const) {
+      if (!exit) continue;
+      const target = names.get(exit.key);
+      if (!target) continue;
+      target.teams[exit.slot === 'home' ? 0 : 1] = `${outcome} of ${game.label}`;
+      target.feeders.push(game.key);
+    }
+  }
+  return bracket.map(g => ({
+    ...g, id: g.key, feeders: names.get(g.key)!.feeders, displayTeams: names.get(g.key)!.teams,
+  }));
+}
+
 function tournamentGames(division: Division, sport: string, format: PlayoffFormat): PlannedGame[] {
   const groupSize = templateTeamCount[division] / 2;
   const teams = Array.from({ length: groupSize * 2 }, (_, index) => `Team ${index + 1}`);
+  if (isAmbassadorsBasketball(division, sport)) {
+    const bracket = generateBracket({
+      seeds: teams.map((_, index) => `Draw seed ${index + 1}`), shape: 'full',
+    }).filter(game => game.stage === 'knockout');
+    // Friendlies use the scheduler's first stage, ahead of the draw and all playoff games.
+    const friendlies = Array.from({ length: groupSize }, (_, index): PlannedGame => {
+      const home = teams[index * 2];
+      const away = teams[index * 2 + 1];
+      return { id: `F${index + 1}`, stage: 'league', round: 1, label: 'Friendly', home, away, displayTeams: [home, away] };
+    });
+    return [...friendlies, ...templateBracket(bracket)];
+  }
   const groups = { A: teams.slice(0, groupSize), B: teams.slice(groupSize) };
   let groupFixtures: LeagueFixture[];
   if (groupSize === 3) {
@@ -88,26 +122,12 @@ function tournamentGames(division: Division, sport: string, format: PlayoffForma
   }
   const seeds = ['1st', '2nd', '3rd', '4th'].slice(0, groupSize)
     .flatMap(place => [`Group A ${place}`, `Group B ${place}`]);
-  const bracket = generateBracket({ seeds, shape: playoffShape(format) });
-  const names = new Map(bracket.map(g => [g.key, {
-    teams: [g.home ?? '', g.away ?? ''] as [string, string], feeders: [] as string[],
-  }]));
-  for (const game of bracket) {
-    for (const [outcome, exit] of [['Winner', game.winnerTo], ['Loser', game.loserTo]] as const) {
-      if (!exit) continue;
-      const target = names.get(exit.key)!;
-      target.teams[exit.slot === 'home' ? 0 : 1] = `${outcome} of ${game.label}`;
-      target.feeders.push(game.key);
-    }
-  }
   return [
     ...groupFixtures.map((g, index): PlannedGame => ({
       ...g, id: `L${index + 1}`, stage: 'league', label: `Group ${g.group} league`,
       displayTeams: [g.home, g.away],
     })),
-    ...bracket.map((g): PlannedGame => ({
-      ...g, id: g.key, feeders: names.get(g.key)!.feeders, displayTeams: names.get(g.key)!.teams,
-    })),
+    ...templateBracket(generateBracket({ seeds, shape: playoffShape(format) })),
   ];
 }
 
@@ -130,11 +150,12 @@ export function seasonPlan(group: Division, overrides: Readonly<Partial<Record<s
       rows.push(activity(760, 775, 'Team huddle'), activity(775, 825, 'Drills'),
         activity(825, 830, 'Water break'), activity(830, 880, teamPractice));
     } else {
-      const format = overrides[sport] ?? (group === 'juniors' && sport !== 'Frisbee' ? 'tiers' : 'placements');
-      playoffFormats[sport] = format;
+      const ambassadorsBasketball = isAmbassadorsBasketball(group, sport);
+      const format = ambassadorsBasketball ? 'traditional' :
+        overrides[sport] ?? (group === 'juniors' && sport !== 'Frisbee' ? 'tiers' : 'placements');
+      if (!ambassadorsBasketball) playoffFormats[sport] = format;
       const opening = !remaining.has(sport);
       const games = remaining.get(sport) ?? tournamentGames(group, sport, format);
-      const ambassadorsBasketball = group === 'ambassadors' && sport === 'Basketball';
       const earlyStart = group === 'ambassadors' && courtCount === 1 && (sport === 'Frisbee' || games.length > 5);
       const gameStart = ambassadorsBasketball || earlyStart ? 760 : i === 0 ? 820 : 780;
       const hasCoachBlock = opening && sport !== 'Frisbee';
@@ -151,7 +172,7 @@ export function seasonPlan(group: Division, overrides: Readonly<Partial<Record<s
           inOrder: true,
         }).assignments;
         const lastLeagueSlot = Math.max(0, ...matches.map(a => a.slot));
-        if (!opening && matches.length === groupGames.length) {
+        if ((!opening || ambassadorsBasketball) && matches.length === groupGames.length) {
           const final = games.find(g => g.label === 'Final');
           const playoffs = scheduleDay({
             slots, courts: courtCount, games: games.filter(g => g.stage !== 'league' && g !== final),
