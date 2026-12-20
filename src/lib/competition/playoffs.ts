@@ -38,9 +38,3 @@ export function twoSundaySlots(courts: number, opening: boolean): number {
   // Finish both league games before starting the three placement games.
   return Math.ceil(2 / courts) + Math.ceil(3 / courts);
 }
-
-export function seasonGameMinutes(division: Division, sport: string): number {
-  const name = sport.toLowerCase();
-  if (name === 'frisbee') return 12;
-  return division === 'ambassadors' && name === 'basketball' ? 10 : 20;
-}

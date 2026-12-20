@@ -5,13 +5,16 @@ import { useId, useRef } from 'react';
 import { SecondaryButton } from '@/components/cis/button';
 import { DIVISION_NAME, formatClockMeridiem, formatDay } from '@/lib/competition/labels';
 import type { Division, SheetData } from '@/lib/season-template';
+import { MatchLabels } from './match-labels';
 
-export function ScreenshotView({ plan, division, week, teamColors }: { plan: SheetData; division: Division; week: number; teamColors: Record<string, string | null> }) {
+export function ScreenshotView({ plan, division, week, teamColors, buttonLabel = 'Screenshot view' }: {
+  plan: SheetData; division: Division; week: number; teamColors: Record<string, string | null>; buttonLabel?: string;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
 
   return <>
-    <SecondaryButton onClick={() => dialog.current?.showModal()}>Screenshot view</SecondaryButton>
+    <SecondaryButton onClick={() => dialog.current?.showModal()}>{buttonLabel}</SecondaryButton>
     <dialog
       ref={dialog}
       aria-labelledby={title}
@@ -37,7 +40,8 @@ export function ScreenshotView({ plan, division, week, teamColors }: { plan: She
             <table className="w-full table-fixed text-cis-sm">
               <thead className="bg-cis-paper">
                 <tr>
-                  <th scope="col" className="w-24 px-2 py-2 text-left">Time</th>
+                  <th scope="col" className="w-20 px-2 py-2 text-left">Time</th>
+                  <th scope="col" className="w-[25%] px-1 py-2">Match</th>
                   {plan.courts.map((court, index) => (
                     <th scope="col" key={index} className="break-words px-2 py-2">{court.trim() || 'Area ' + (index + 1)}</th>
                   ))}
@@ -51,11 +55,13 @@ export function ScreenshotView({ plan, division, week, teamColors }: { plan: She
                       <span className="block">{row.start ? formatClockMeridiem(row.start) : '–'}</span>
                       <span className="block">– {row.end ? formatClockMeridiem(row.end) : '–'}</span>
                     </td>
+                    <td className="border-l border-cis-rule px-1 py-2 text-center text-cis-xs font-semibold">
+                      {hasTeams && <MatchLabels courts={plan.courts} labels={row.matchLabels} />}
+                    </td>
                     {hasTeams ? plan.courts.map((_, court) => {
                       const home = row.teams[court * 2].trim();
                       const away = row.teams[court * 2 + 1].trim();
                       return <td key={court} className="break-words border-l border-cis-rule px-2 py-2 text-center font-semibold">
-                        {row.matchLabels?.[court] && <span className="block text-cis-xs">{row.matchLabels[court]}</span>}
                         {home || away ? <><TeamName name={home || 'TBD'} color={teamColors[home.toLowerCase()]} /> <span className="font-normal">vs</span> <TeamName name={away || 'TBD'} color={teamColors[away.toLowerCase()]} /></> : '—'}
                       </td>;
                     }) : (
