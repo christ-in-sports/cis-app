@@ -8,7 +8,7 @@ export const division = z.enum(['juniors', 'ambassadors']);
 export type Division = z.infer<typeof division>;
 const text = z.string().max(80);
 const clock = z.iso.time({ precision: -1 });
-export const TEMPLATE_VERSION = 3;
+export const TEMPLATE_VERSION = 4;
 const slot = z.object({
   start: clock, end: clock, activity: text,
   teams: z.tuple([text, text, text, text]),
@@ -152,18 +152,31 @@ export function seasonPlan(group: Division, overrides: Readonly<Partial<Record<s
         }).assignments;
         const lastLeagueSlot = Math.max(0, ...matches.map(a => a.slot));
         if (!opening && matches.length === groupGames.length) {
-          matches.push(...scheduleDay({
-            slots, courts: courtCount, games: games.filter(g => g.stage !== 'league'),
+          const final = games.find(g => g.label === 'Final');
+          const playoffs = scheduleDay({
+            slots, courts: courtCount, games: games.filter(g => g.stage !== 'league' && g !== final),
             firstPlayoffSlot: lastLeagueSlot + 1, inOrder: format === 'placements',
-          }).assignments);
+          });
+          matches.push(...playoffs.assignments);
+          // Make the championship the only game in the last slot, once all other games fit.
+          if (final && slots > 0 && !playoffs.unplaced.length && matches.every(match => match.slot < slots)) {
+            matches.push({ gameId: final.id, slot: slots, court: 1 });
+          }
         }
         const byId = new Map(games.map(g => [g.id, g]));
         const scheduled = new Set(matches.map(a => a.gameId));
         remaining.set(sport, games.filter(g => !scheduled.has(g.id)));
         let next = gameStart;
         for (let slot = 1; slot <= Math.max(0, ...matches.map(a => a.slot)); slot++) {
+          const slotMatches = matches.filter(a => a.slot === slot);
+          const previous = rows.at(-1);
+          if (!slotMatches.length && previous?.activity === teamPractice) {
+            next += minutes;
+            previous.end = time(next);
+            continue;
+          }
           const row = activity(next, next + minutes, teamPractice);
-          for (const match of matches.filter(a => a.slot === slot)) {
+          for (const match of slotMatches) {
             const game = byId.get(match.gameId)!;
             const position = (match.court - 1) * 2;
             row.teams[position] = game.displayTeams[0];

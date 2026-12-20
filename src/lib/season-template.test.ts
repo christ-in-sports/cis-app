@@ -74,6 +74,9 @@ it.each(['juniors', 'ambassadors'] as const)('fits every default %s sport and us
       label ? [{ label, teams: row.teams.slice(court * 2, court * 2 + 2) }] : [])));
     const league = games.flat().filter(game => game.label.endsWith('league'));
     const playoffs = games.flat().filter(game => !game.label.endsWith('league'));
+    const finalsDay = plans.find(plan => plan.rows.some(row => row.matchLabels?.includes('Final')));
+    expect(finalsDay?.rows.at(-2)).toMatchObject({ end: '14:40', matchLabels: ['Final', ''] });
+    expect(finalsDay?.rows.at(-1)?.activity).toBe('Pray and chant');
     const coach = plans.flatMap(plan => plan.rows.filter(row => row.activity === COACH_ACTIVITY));
     expect(coach).toHaveLength(sport === 'Frisbee' ? 0 : 1);
     if (coach.length) expect(coach[0].end).toBe('14:40');
@@ -117,6 +120,11 @@ it.each(PLAYOFF_FORMATS)('accounts for every game in %s templates, including ove
     const scheduled = new Map<string, number>();
     for (const week of weeks) {
       sheet.parse(week);
+      const final = week.rows.find(row => row.matchLabels?.includes('Final'));
+      if (final) {
+        expect(final).toBe(week.rows.at(-2));
+        expect(final.matchLabels).toEqual(['Final', '']);
+      }
       for (const row of week.rows) {
         const count = row.teams.filter(Boolean).length / 2;
         if (count) scheduled.set(week.sport, (scheduled.get(week.sport) ?? 0) + count);
