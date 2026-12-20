@@ -13,6 +13,7 @@ it.each(['juniors','ambassadors'] as const)('covers the full 2027 %s calendar wi
   expect(weeks.filter(w => !w.rows.length).map(w => w.date)).toEqual(['2027-01-10','2027-02-07','2027-02-21','2027-04-25','2027-05-02']);
   for (const plan of weeks) {
     sheet.parse(plan);
+    expect(plan.rows.some(row => row.activity === 'Open time')).toBe(false);
     if (!plan.rows.length) continue;
     expect(plan.rows[0].start).toBe('12:30');
     expect(plan.rows.at(-1)?.end).toBe('14:45');
@@ -62,7 +63,7 @@ it('allows a team to return after sitting out or taking a break', () => {
   expect(sheet.safeParse(plan).success).toBe(true);
 });
 
-it.each(['juniors', 'ambassadors'] as const)('fits every default %s sport and uses a single short coach activity', division => {
+it.each(['juniors', 'ambassadors'] as const)('fits every default %s sport and uses a single coach activity', division => {
   const { weeks, unscheduled, playoffFormats } = seasonPlan(division);
   const sports = Object.keys(playoffFormats);
   expect(sports).toHaveLength(6);
@@ -75,7 +76,7 @@ it.each(['juniors', 'ambassadors'] as const)('fits every default %s sport and us
     const playoffs = games.flat().filter(game => !game.label.endsWith('league'));
     const coach = plans.flatMap(plan => plan.rows.filter(row => row.activity === COACH_ACTIVITY));
     expect(coach).toHaveLength(sport === 'Frisbee' ? 0 : 1);
-    if (coach.length) expect(Date.parse(`2027-01-01T${coach[0].end}Z`) - Date.parse(`2027-01-01T${coach[0].start}Z`)).toBe(600_000);
+    if (coach.length) expect(coach[0].end).toBe('14:40');
     const leagueTeams = templateTeamCount[division];
     const expectedGames = division === 'ambassadors' && sport !== 'Frisbee' ? 3 : 2;
     const pairs = league.map(game => [...game.teams].sort().join('/'));
@@ -95,6 +96,17 @@ it.each(['juniors', 'ambassadors'] as const)('fits every default %s sport and us
       }
     }
   }
+});
+
+it('uses the remaining first-session time for coaches and schedules team practice on other Sundays', () => {
+  const weeks = season('juniors');
+  expect(weeks.find(week => week.sport === 'Volleyball')?.rows.at(-2)).toMatchObject({
+    start: '13:40', end: '14:40', activity: COACH_ACTIVITY,
+  });
+  expect(weeks.filter(week => week.sport === 'Chairball').at(-1)?.rows).toContainEqual({
+    start: '12:40', end: '14:40', activity: 'Team practice', teams: ['', '', '', ''],
+  });
+  expect(weeks.find(week => week.sport === 'Frisbee')?.rows.at(-2)?.activity).toBe('Team practice');
 });
 
 it.each(PLAYOFF_FORMATS)('accounts for every game in %s templates, including overflow', format => {

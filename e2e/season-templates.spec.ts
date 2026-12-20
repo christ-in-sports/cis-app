@@ -43,7 +43,7 @@ test('Program saves a week that a Director can reopen without changing the other
   await user(DIRECTOR,'director');
   try {
     await db(c => c.query("insert into season_templates (division, week, plan) values ('ambassadors', 3, $1)", [{
-      date: '2027-01-17', sport: 'Basketball', courts: ['Court 1'],
+      date: '2027-01-17', sport: 'Basketball', courts: ['Court 1'], templateVersion: 2,
       rows: [{ start: '13:00', end: '13:10', activity: '', teams: ['Earlier Eagles', 'Earlier Tigers', '', ''] }],
     }]));
     await signIn(page, PROGRAM);

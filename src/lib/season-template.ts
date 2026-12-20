@@ -8,7 +8,7 @@ export const division = z.enum(['juniors', 'ambassadors']);
 export type Division = z.infer<typeof division>;
 const text = z.string().max(80);
 const clock = z.iso.time({ precision: -1 });
-export const TEMPLATE_VERSION = 2;
+export const TEMPLATE_VERSION = 3;
 const slot = z.object({
   start: clock, end: clock, activity: text,
   teams: z.tuple([text, text, text, text]),
@@ -65,8 +65,8 @@ export function activity(start: number, end: number, title: string): Slot {
 }
 
 export const templateTeamCount: Record<Division, number> = { juniors: 6, ambassadors: 8 };
-const coachMinutes = 10;
-const openTime = 'Open time';
+const minimumCoachMinutes = 10;
+const teamPractice = 'Team practice';
 type PlannedGame = SchedulableGame & { label: string; displayTeams: [string, string] };
 
 function tournamentGames(division: Division, sport: string, format: PlayoffFormat): PlannedGame[] {
@@ -127,7 +127,7 @@ export function seasonPlan(group: Division, overrides: Readonly<Partial<Record<s
       rows.push(activity(760, 880, sport));
     } else if (sport.startsWith('Pre-')) {
       rows.push(activity(760, 775, 'Team huddle'), activity(775, 825, 'Drills'),
-        activity(825, 830, 'Water break'), activity(830, 880, 'Team practice'));
+        activity(825, 830, 'Water break'), activity(830, 880, teamPractice));
     } else {
       const format = overrides[sport] ?? (group === 'juniors' && sport !== 'Frisbee' ? 'tiers' : 'placements');
       playoffFormats[sport] = format;
@@ -137,13 +137,13 @@ export function seasonPlan(group: Division, overrides: Readonly<Partial<Record<s
       const earlyStart = group === 'ambassadors' && courtCount === 1 && minutes === 20 &&
         (sport === 'Frisbee' || games.length > 5);
       const gameStart = i === 0 ? (group === 'ambassadors' ? 810 : 820) : earlyStart ? 760 : 780;
-      const coachTime = opening && sport !== 'Frisbee' ? coachMinutes : 0;
+      const hasCoachBlock = opening && sport !== 'Frisbee';
       if (!games.length) {
-        rows.push(activity(760, 880, openTime));
+        rows.push(activity(760, 880, teamPractice));
       } else {
         if (i === 0) rows.push(activity(760, 790, 'Get to know teams'), activity(790, gameStart, 'Drills / huddle'));
         else if (gameStart === 780) rows.push(activity(760, 775, 'Team huddle'), activity(775, 780, 'Setup'));
-        const slots = Math.floor((880 - gameStart - coachTime) / minutes);
+        const slots = Math.floor((880 - gameStart - (hasCoachBlock ? minimumCoachMinutes : 0)) / minutes);
         const groupGames = games.filter(g => g.stage === 'league');
         const matches = scheduleDay({
           slots, courts: courtCount,
@@ -162,7 +162,7 @@ export function seasonPlan(group: Division, overrides: Readonly<Partial<Record<s
         remaining.set(sport, games.filter(g => !scheduled.has(g.id)));
         let next = gameStart;
         for (let slot = 1; slot <= Math.max(0, ...matches.map(a => a.slot)); slot++) {
-          const row = activity(next, next + minutes, openTime);
+          const row = activity(next, next + minutes, teamPractice);
           for (const match of matches.filter(a => a.slot === slot)) {
             const game = byId.get(match.gameId)!;
             const position = (match.court - 1) * 2;
@@ -175,11 +175,7 @@ export function seasonPlan(group: Division, overrides: Readonly<Partial<Record<s
           rows.push(row);
           next += minutes;
         }
-        if (coachTime) {
-          rows.push(activity(next, next + coachTime, COACH_ACTIVITY));
-          next += coachTime;
-        }
-        if (next < 880) rows.push(activity(next, 880, openTime));
+        if (next < 880) rows.push(activity(next, 880, hasCoachBlock ? COACH_ACTIVITY : teamPractice));
       }
     }
     rows.push(activity(880, 885, 'Pray and chant'));
