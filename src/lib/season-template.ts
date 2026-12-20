@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import { generateBracket, playoffShape, type PlayoffFormat } from './competition/bracket';
 import { OPENING_GROUP_GAME_COUNT, roundRobin, twoSundayFixtures, type LeagueFixture } from './competition/fixtures';
-import { COACH_ACTIVITY, playingAreas, seasonGameMinutes } from './competition/playoffs';
+import { COACH_ACTIVITY, playingAreas } from './competition/playoffs';
 import { scheduleDay, type SchedulableGame } from './competition/scheduler';
 
 export const division = z.enum(['juniors', 'ambassadors']);
 export type Division = z.infer<typeof division>;
 const text = z.string().max(80);
 const clock = z.iso.time({ precision: -1 });
-export const TEMPLATE_VERSION = 4;
+export const TEMPLATE_VERSION = 5;
 const slot = z.object({
   start: clock, end: clock, activity: text,
   teams: z.tuple([text, text, text, text]),
@@ -66,6 +66,7 @@ export function activity(start: number, end: number, title: string): Slot {
 
 export const templateTeamCount: Record<Division, number> = { juniors: 6, ambassadors: 8 };
 const minimumCoachMinutes = 10;
+const gameMinutes = 20;
 const teamPractice = 'Team practice';
 type PlannedGame = SchedulableGame & { label: string; displayTeams: [string, string] };
 
@@ -133,17 +134,16 @@ export function seasonPlan(group: Division, overrides: Readonly<Partial<Record<s
       playoffFormats[sport] = format;
       const opening = !remaining.has(sport);
       const games = remaining.get(sport) ?? tournamentGames(group, sport, format);
-      const minutes = seasonGameMinutes(group, sport);
-      const earlyStart = group === 'ambassadors' && courtCount === 1 && minutes === 20 &&
-        (sport === 'Frisbee' || games.length > 5);
-      const gameStart = i === 0 ? (group === 'ambassadors' ? 810 : 820) : earlyStart ? 760 : 780;
+      const ambassadorsBasketball = group === 'ambassadors' && sport === 'Basketball';
+      const earlyStart = group === 'ambassadors' && courtCount === 1 && (sport === 'Frisbee' || games.length > 5);
+      const gameStart = ambassadorsBasketball || earlyStart ? 760 : i === 0 ? 820 : 780;
       const hasCoachBlock = opening && sport !== 'Frisbee';
       if (!games.length) {
         rows.push(activity(760, 880, teamPractice));
       } else {
-        if (i === 0) rows.push(activity(760, 790, 'Get to know teams'), activity(790, gameStart, 'Drills / huddle'));
+        if (gameStart === 820) rows.push(activity(760, 790, 'Get to know teams'), activity(790, gameStart, 'Drills / huddle'));
         else if (gameStart === 780) rows.push(activity(760, 775, 'Team huddle'), activity(775, 780, 'Setup'));
-        const slots = Math.floor((880 - gameStart - (hasCoachBlock ? minimumCoachMinutes : 0)) / minutes);
+        const slots = Math.floor((880 - gameStart - (hasCoachBlock ? minimumCoachMinutes : 0)) / gameMinutes);
         const groupGames = games.filter(g => g.stage === 'league');
         const matches = scheduleDay({
           slots, courts: courtCount,
@@ -171,11 +171,11 @@ export function seasonPlan(group: Division, overrides: Readonly<Partial<Record<s
           const slotMatches = matches.filter(a => a.slot === slot);
           const previous = rows.at(-1);
           if (!slotMatches.length && previous?.activity === teamPractice) {
-            next += minutes;
+            next += gameMinutes;
             previous.end = time(next);
             continue;
           }
-          const row = activity(next, next + minutes, teamPractice);
+          const row = activity(next, next + gameMinutes, teamPractice);
           for (const match of slotMatches) {
             const game = byId.get(match.gameId)!;
             const position = (match.court - 1) * 2;
@@ -186,7 +186,7 @@ export function seasonPlan(group: Division, overrides: Readonly<Partial<Record<s
             row.activity = '';
           }
           rows.push(row);
-          next += minutes;
+          next += gameMinutes;
         }
         if (next < 880) rows.push(activity(next, 880, hasCoachBlock ? COACH_ACTIVITY : teamPractice));
       }

@@ -10,6 +10,7 @@ import { DIVISION_NAME, formatShortDate, formatClockMeridiem, plural } from '@/l
 import { seasonPlan, sheet, activity, templateTeamCount, TEMPLATE_VERSION, type Division, type SheetData, type Slot } from '@/lib/season-template';
 import { scheduleCsv } from '@/lib/season-template-export';
 import { saveWeek } from './actions';
+import { MatchLabels } from './match-labels';
 import { ScreenshotView } from './screenshot-view';
 
 const divisions = ['juniors', 'ambassadors'] as const;
@@ -181,7 +182,7 @@ export function Workbook({ saved, edit, initial, teams }: {
       <datalist id="team-options">{Array.from({ length: templateTeamCount[group] }, (_, i) =>
         <option key={i} value={'Team ' + (i + 1)} />)}</datalist>
       {!!plan.rows.length && <div className="overflow-x-auto">
-        <table className="w-full table-fixed text-center text-cis-sm" style={{ minWidth: two ? 590 : 430 }} onKeyDown={e => {
+        <table className="w-full table-fixed text-center text-cis-sm" style={{ minWidth: two ? 718 : 558 }} onKeyDown={e => {
           const target = e.target;
           if (e.key !== 'Enter' || !(target instanceof HTMLInputElement)) return;
           e.preventDefault();
@@ -194,6 +195,7 @@ export function Workbook({ saved, edit, initial, teams }: {
         }}>
           <thead className="border-b-4 border-cis-ink bg-cis-paper"><tr>
             <th className="w-28 py-3">Start</th><th className="w-28">End</th>
+            <th scope="col" className="w-32">Match</th>
             {plan.courts.map((court, i) => <th className="break-words" key={i} colSpan={2}>{court}</th>)}
             {edit && <th className="w-12">Edit</th>}
           </tr></thead>
@@ -204,8 +206,10 @@ export function Workbook({ saved, edit, initial, teams }: {
               {(['start','end'] as const).map(key => <td className={border} key={key}>
                 {edit ? <input className={cell} type="time" aria-label={label + key} data-col={key} value={row[key]} onChange={e => rowChange(i, { [key]: e.target.value })} /> : formatClockMeridiem(row[key])}
               </td>)}
+              <td className={border + ' px-1 py-1 text-cis-xs font-bold'}>
+                {game && <MatchLabels courts={plan.courts} labels={row.matchLabels} />}
+              </td>
               {game ? row.teams.slice(0, two ? 4 : 2).map((team,k) => <td key={k} className={border}>
-                {k % 2 === 0 && row.matchLabels?.[k / 2] && <span className="block px-1 pt-1 text-cis-xs">{row.matchLabels[k / 2]}</span>}
                 {edit ? <input className={cell} data-col={k} list="team-options" aria-label={label + plan.courts[Math.floor(k/2)] + (k%2 ? ' away' : ' home')} value={team}
                   onFocus={e => e.target.select()} onChange={e => {
                     const teams: Slot['teams'] = [...row.teams]; teams[k] = e.target.value; setEmptyGame(i); rowChange(i, { teams });
