@@ -1,8 +1,8 @@
 import Papa from 'papaparse';
-import { PLAYOFF_FORMATS } from './competition/bracket';
-import { COACH_ACTIVITY, twoSundaySlots } from './competition/playoffs';
+import { PLAYOFF_FORMATS, playoffGameCount } from './competition/bracket';
+import { COACH_ACTIVITY } from './competition/playoffs';
 import { scheduleCsv } from './season-template-export';
-import { seasonPlan, sheet } from './season-template';
+import { seasonPlan, sheet, templateTeamCount } from './season-template';
 
 const season = (group: 'juniors' | 'ambassadors') => seasonPlan(group).weeks;
 
@@ -18,7 +18,6 @@ it.each(['juniors','ambassadors'] as const)('covers the full 2027 %s calendar wi
     expect(plan.rows.at(-1)?.end).toBe('14:45');
     const minutes = (v: string) => +v.slice(0,2)*60 + +v.slice(3);
     let gameMinutes = 20;
-    if (plan.sport === 'Frisbee') gameMinutes = 12;
     if (group === 'ambassadors' && plan.sport === 'Basketball') gameMinutes = 10;
     plan.rows.forEach((row,i) => {
       if (i) expect(row.start).toBe(plan.rows[i-1].end);
@@ -63,35 +62,46 @@ it('allows a team to return after sitting out or taking a break', () => {
   expect(sheet.safeParse(plan).success).toBe(true);
 });
 
-it.each(['juniors', 'ambassadors'] as const)('uses the same two-Sunday sequence for every %s sport', division => {
-  const calendar = season(division);
-  const sports = new Set(calendar.filter(w => w.rows.some(r => r.teams[0])).map(w => w.sport));
-  expect(sports.size).toBe(6);
+it.each(['juniors', 'ambassadors'] as const)('fits every default %s sport and uses a single short coach activity', division => {
+  const { weeks, unscheduled, playoffFormats } = seasonPlan(division);
+  const sports = Object.keys(playoffFormats);
+  expect(sports).toHaveLength(6);
+  expect(unscheduled).toEqual({});
   for (const sport of sports) {
-    const [opening, final, ...extraWeeks] = calendar.filter(w => w.sport === sport);
-    const gameRows = [opening, final].map(week => week.rows.filter(row => row.teams[0]));
-    const pairs = gameRows.map(rows => rows.flatMap(row =>
-      [row.teams.slice(0, 2), row.teams.slice(2, 4)].filter(([home]) => home)));
-    expect(pairs).toEqual([
-      [['Team 1', 'Team 2'], ['Team 4', 'Team 5'], ['Team 2', 'Team 3'], ['Team 4', 'Team 6']],
-      [['Team 1', 'Team 3'], ['Team 5', 'Team 6'], ['Group A 3rd', 'Group B 3rd'],
-        ['Group A 2nd', 'Group B 2nd'], ['Group A 1st', 'Group B 1st']],
-    ]);
-    expect(gameRows.map(rows => rows.length)).toEqual([
-      twoSundaySlots(opening.courts.length, true), twoSundaySlots(final.courts.length, false),
-    ]);
-    expect(opening.rows.at(-2)?.activity).toBe(COACH_ACTIVITY);
-    if (final.courts.length === 2) expect(final.rows.at(-2)?.activity).toBe(COACH_ACTIVITY);
-    for (const extra of extraWeeks) {
-      expect(extra.rows.map(r => r.activity)).toEqual(['Gather and pray', COACH_ACTIVITY, 'Pray and chant']);
+    const plans = weeks.filter(week => week.sport === sport);
+    const games = plans.map(plan => plan.rows.flatMap(row => (row.matchLabels ?? []).flatMap((label, court) =>
+      label ? [{ label, teams: row.teams.slice(court * 2, court * 2 + 2) }] : [])));
+    const league = games.flat().filter(game => game.label.endsWith('league'));
+    const playoffs = games.flat().filter(game => !game.label.endsWith('league'));
+    const coach = plans.flatMap(plan => plan.rows.filter(row => row.activity === COACH_ACTIVITY));
+    expect(coach).toHaveLength(sport === 'Frisbee' ? 0 : 1);
+    if (coach.length) expect(Date.parse(`2027-01-01T${coach[0].end}Z`) - Date.parse(`2027-01-01T${coach[0].start}Z`)).toBe(600_000);
+    const leagueTeams = templateTeamCount[division];
+    const expectedGames = division === 'ambassadors' && sport !== 'Frisbee' ? 3 : 2;
+    const pairs = league.map(game => [...game.teams].sort().join('/'));
+    expect(new Set(pairs).size).toBe(league.length);
+    expect(league.flatMap(game => game.teams)).toHaveLength(leagueTeams * expectedGames);
+    for (let team = 1; team <= leagueTeams; team++) {
+      expect(league.filter(game => game.teams.includes(`Team ${team}`))).toHaveLength(expectedGames);
+    }
+    if (division === 'juniors') {
+      expect(games.map(day => day.length)).toEqual(plans.map((_, i) => i === 0 ? 4 : i === 1 ? sport === 'Frisbee' ? 5 : 7 : 0));
+      expect(playoffFormats[sport]).toBe(sport === 'Frisbee' ? 'placements' : 'tiers');
+    } else {
+      expect(playoffs.map(game => game.label).sort()).toEqual(['3rd place', '5th place', '7th place', 'Final']);
+      if (sport === 'Frisbee') {
+        expect(games.map(day => day.length)).toEqual([6, 6]);
+        expect(plans.map(plan => plan.rows[1].start)).toEqual(['12:40', '12:40']);
+      }
     }
   }
 });
 
 it.each(PLAYOFF_FORMATS)('accounts for every game in %s templates, including overflow', format => {
-  const gameCount = { traditional: 7, placements: 3, tiers: 5 }[format];
   for (const division of ['juniors', 'ambassadors'] as const) {
-    const { weeks, unscheduled } = seasonPlan(division, format);
+    const formats = Object.fromEntries(Object.keys(seasonPlan(division).playoffFormats).map(sport => [sport, format]));
+    const { weeks, unscheduled } = seasonPlan(division, formats);
+    const playoffGames = playoffGameCount(format, templateTeamCount[division])!;
     const scheduled = new Map<string, number>();
     for (const week of weeks) {
       sheet.parse(week);
@@ -101,7 +111,10 @@ it.each(PLAYOFF_FORMATS)('accounts for every game in %s templates, including ove
       }
     }
     expect(scheduled.size).toBe(6);
-    for (const [sport, count] of scheduled) expect(count + (unscheduled[sport]?.length ?? 0)).toBe(6 + gameCount);
+    for (const [sport, count] of scheduled) {
+      const groupGames = division === 'juniors' ? 6 : sport === 'Frisbee' ? 8 : 12;
+      expect(count + (unscheduled[sport]?.length ?? 0)).toBe(groupGames + playoffGames);
+    }
     if (format === 'placements') expect(unscheduled).toEqual({});
   }
 });
@@ -119,7 +132,7 @@ it('exports sports games, separates weeks, and preserves activities and literal 
     'Home 1': "'=1+1", 'Game 2': 'Group B league', 'Away 2': 'Team 5',
   });
   expect(data.some(row => row.Activity === COACH_ACTIVITY)).toBe(true);
-  expect(data.find(row => row['Game 1'] === 'Final')).toMatchObject({ Week: '3', Activity: 'Sports games' });
+  expect(data.find(row => row['Game 1'] === 'Final' || row['Game 2'] === 'Final')).toMatchObject({ Week: '3', Activity: 'Sports games' });
   expect(data[first.rows.length + 1]).toMatchObject({ Week: '2', 'Sport or event': 'Off', Start: '' });
   expect(data.flatMap((row, index) => Object.values(row).every(value => value === '') ? [index] : []))
     .toEqual([first.rows.length, first.rows.length + 2]);
@@ -127,5 +140,5 @@ it('exports sports games, separates weeks, and preserves activities and literal 
   const weeklyCsv = scheduleCsv([{ division: 'juniors', week: 3, plan: second }]);
   const weekly = Papa.parse<Record<string, string>>(weeklyCsv, { header: true }).data;
   expect(weekly).toHaveLength(second.rows.length);
-  expect(weekly.find(row => row['Game 1'] === 'Final')?.Activity).toBe('Sports games');
+  expect(weekly.find(row => row['Game 1'] === 'Final' || row['Game 2'] === 'Final')?.Activity).toBe('Sports games');
 });

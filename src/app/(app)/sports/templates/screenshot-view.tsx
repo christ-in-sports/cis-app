@@ -6,12 +6,14 @@ import { SecondaryButton } from '@/components/cis/button';
 import { DIVISION_NAME, formatClockMeridiem, formatDay } from '@/lib/competition/labels';
 import type { Division, SheetData } from '@/lib/season-template';
 
-export function ScreenshotView({ plan, division, week, teamColors }: { plan: SheetData; division: Division; week: number; teamColors: Record<string, string | null> }) {
+export function ScreenshotView({ plan, division, week, teamColors, buttonLabel = 'Screenshot view' }: {
+  plan: SheetData; division: Division; week: number; teamColors: Record<string, string | null>; buttonLabel?: string;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
 
   return <>
-    <SecondaryButton onClick={() => dialog.current?.showModal()}>Screenshot view</SecondaryButton>
+    <SecondaryButton onClick={() => dialog.current?.showModal()}>{buttonLabel}</SecondaryButton>
     <dialog
       ref={dialog}
       aria-labelledby={title}
