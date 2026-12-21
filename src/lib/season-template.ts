@@ -9,7 +9,7 @@ export const division = z.enum(['juniors', 'ambassadors']);
 export type Division = z.infer<typeof division>;
 const text = z.string().max(80);
 const clock = z.iso.time({ precision: -1 });
-export const TEMPLATE_VERSION = 8;
+export const TEMPLATE_VERSION = 9;
 const slot = z.object({
   start: clock, end: clock, activity: text,
   teams: z.tuple([text, text, text, text]),
@@ -112,17 +112,11 @@ function juniorTournament(format: PlayoffFormat): PlannedGame[] {
   ];
 }
 
-function sessionRows(
-  blocks: readonly SessionBlock[],
-  { opening = false, coach = false }: { opening?: boolean; coach?: boolean } = {},
-): Slot[] {
+function sessionRows(blocks: readonly SessionBlock[], coach = false): Slot[] {
   const rows = [
     activity(sessionStart, sessionStart + openingActivityMinutes, 'Gather and pray'),
     activity(sessionStart + openingActivityMinutes, sessionStart + 2 * openingActivityMinutes, 'Warmup'),
   ];
-  if (opening) {
-    blocks = [{ minutes: huddleTarget - 2 * openingActivityMinutes, activity: 'Get to know teams' }, ...blocks];
-  }
   let elapsed = 2 * openingActivityMinutes;
   let huddleAfter = 0;
   let nearest = Infinity;
@@ -220,7 +214,7 @@ export function seasonPlan(
     }
     const week = sportWeeks.get(sport) ?? 0;
     sportWeeks.set(sport, week + 1);
-    const sessionActivities = { opening: i === 0, coach: week === 0 && coachSports.has(sport) };
+    const coach = week === 0 && coachSports.has(sport);
     if (group === 'ambassadors') {
       const session = ambassadorsSession(sport, week, basketball);
       let blocks = session.blocks;
@@ -239,7 +233,7 @@ export function seasonPlan(
           blocks = [...beforePlayoffs, ...day.blocks];
         }
       }
-      return { ...plan, courts: session.courts, location: session.location, rows: sessionRows(blocks, sessionActivities) };
+      return { ...plan, courts: session.courts, location: session.location, rows: sessionRows(blocks, coach) };
     }
     const format = overrides[sport] ?? (sport === 'Frisbee' ? 'placements' : 'tiers');
     playoffFormats[sport] = format;
@@ -249,7 +243,7 @@ export function seasonPlan(
     const blocks = day.blocks.length ? day.blocks : [
       { minutes: 25, activity: 'Team activities' }, { minutes: 15, activity: 'Team recap' },
     ];
-    return { ...plan, rows: sessionRows(blocks, sessionActivities) };
+    return { ...plan, rows: sessionRows(blocks, coach) };
   });
   return {
     weeks,

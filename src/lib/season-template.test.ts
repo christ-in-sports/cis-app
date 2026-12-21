@@ -39,13 +39,12 @@ it.each(divisions)('opens every scheduled %s session with prayer and warmup, and
   }
 });
 
-it.each(divisions)('puts introductions and the huddle before week-one %s games', division => {
+it.each(divisions)('starts week-one %s games immediately after warmup', division => {
   const { rows } = season(division)[0];
-  expect(rows.slice(0, 4).map(row => row.activity)).toEqual(['Gather and pray', 'Warmup', 'Get to know teams', 'Huddle']);
-  expect(rows[3]).toMatchObject({ start: '13:15', end: '13:30' });
-  expect(rows[4].teams[0]).toBe('Team 1');
-  expect(rows[4].start).toBe('13:30');
-  expect(season(division).slice(1).flatMap(plan => plan.rows).some(row => row.activity === 'Get to know teams')).toBe(false);
+  expect(rows[2]).toMatchObject({ start: '12:50', activity: '' });
+  expect(rows[2].teams[0]).toBe('Team 1');
+  expect(rows.at(-1)?.end).toBe(division === 'ambassadors' ? '14:45' : '13:50');
+  expect(season(division).flatMap(plan => plan.rows).some(row => row.activity === 'Get to know teams')).toBe(false);
 });
 
 it.each(divisions)('schedules dedicated %s coach activity only for the selected sports', division => {
@@ -96,7 +95,7 @@ it('matches the new Ambassadors workbook across all six sports', () => {
     expect(plans.flatMap(labels).filter(label => !label.endsWith('league')).sort()).toEqual(['3rd place', '5th place', '7th place', 'Final']);
     expect(plans.at(-1)?.rows.at(-2)?.matchLabels).toContain('Final');
     expect(plans[0].rows.find(row => row.activity.startsWith('Huddle'))?.start).toBe(twoAreas ? '13:15' : '13:20');
-    const extension = sport === 'Basketball' ? 25 : coachSports.ambassadors.includes(sport) ? 15 : 0;
+    const extension = coachSports.ambassadors.includes(sport) ? 15 : 0;
     expect(minutes(plans[0].rows.at(-1)!.end)).toBe(minutes(twoAreas ? '14:45' : '14:50') + extension);
   }
 });
@@ -116,8 +115,9 @@ it('keeps the two-Sunday, one-court rainy Basketball bracket available', () => {
   expect(plans.map(plan => plan.date)).toEqual(['2027-01-03', '2027-01-17']);
   expect(plans.map(plan => plan.courts)).toEqual([['Court 1'], ['Court 1']]);
   expect(plans.map(plan => labels(plan).length)).toEqual([6, 6]);
-  expect(plans[0].rows[2].activity).toBe('Get to know teams');
-  expect(plans[0].rows[3].activity).toBe('Huddle');
+  expect(plans[0].rows[2].start).toBe('12:50');
+  expect(plans[0].rows[4].activity).toBe('Huddle');
+  expect(plans[0].rows.at(-1)?.end).toBe('14:50');
   expect(gameRows(plans[0])[0].teams.slice(0, 2)).toEqual(['Team 1', 'Team 8']);
   expect(plans.flatMap(plan => plan.rows).some(row => row.activity.includes(COACH_ACTIVITY))).toBe(false);
   expect(plans[1].rows.at(-2)?.matchLabels).toEqual(['Final', '']);
@@ -168,7 +168,7 @@ it('exports the location, match labels, activities and blank rows between weeks'
   })));
   const { data, errors } = Papa.parse<Record<string, string>>(csv, { header: true });
   expect(errors).toEqual([]);
-  expect(data[4]).toMatchObject({
+  expect(data[2]).toMatchObject({
     Week: '1', Location: 'School', Activity: 'Sports games',
     'Home 1': "'=1+1", 'Game 2': 'Group B league', 'Away 2': 'Team 6',
   });
