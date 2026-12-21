@@ -83,7 +83,7 @@ test('Program saves a week that a Director can reopen without changing the other
     await expect(page.getByLabel('Row 3 Court 2 home')).toHaveCount(0);
     await page.getByLabel('Basketball schedule').selectOption('standard');
     await page.getByLabel('Week', { exact: true }).selectOption('2');
-    await expect(page.getByRole('cell', { name: 'Final', exact: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /Court 1.*3rd place.*Court 2.*Final/ })).toBeVisible();
     await page.getByRole('button', { name: 'View earlier saved week' }).click();
     const earlier = page.getByRole('dialog', { name: 'Basketball' });
     await expect(earlier.getByText('Earlier Eagles vs Earlier Tigers')).toBeVisible();
