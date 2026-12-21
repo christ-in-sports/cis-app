@@ -43,16 +43,16 @@ test('Program saves a week that a Director can reopen without changing the other
   await user(DIRECTOR,'director');
   try {
     await db(c => c.query("insert into season_templates (division, week, plan) values ('ambassadors', 3, $1)", [{
-      date: '2027-01-17', sport: 'Basketball', courts: ['Court 1'], templateVersion: 5,
+      date: '2027-01-17', sport: 'Basketball', courts: ['Court 1'], templateVersion: 6,
       rows: [{ start: '13:00', end: '13:10', activity: '', teams: ['Earlier Eagles', 'Earlier Tigers', '', ''] }],
     }]));
     await signIn(page, PROGRAM);
     await page.goto('/sports/templates');
-    await expect(page.getByLabel('Row 4 Court 2 home')).toHaveValue('Team 4');
-    await page.getByLabel('Row 4 Court 2 home').fill('Team 1');
+    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Team 4');
+    await page.getByLabel('Row 3 Court 2 home').fill('Team 1');
     await page.getByRole('button',{name:'Save week'}).click();
     await expect(page.getByRole('alert').filter({ hasText: 'only play once' })).toContainText('only play once');
-    await page.getByLabel('Row 4 Court 2 home').fill('Eagles');
+    await page.getByLabel('Row 3 Court 2 home').fill('Eagles');
     await page.getByRole('button', { name: 'Screenshot view' }).click();
     const view = page.getByRole('dialog', { name: 'Basketball' });
     await expect(view.getByText('Juniors · Week 1')).toBeVisible();
@@ -67,17 +67,21 @@ test('Program saves a week that a Director can reopen without changing the other
     });
     expect(fits).toBe(true);
     await view.getByRole('button', { name: 'Back to templates' }).click();
-    await expect(page.getByLabel('Row 4 Court 2 home')).toHaveValue('Eagles');
+    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Eagles');
     await page.getByRole('button',{name:'Save week'}).click();
     await expect(page.getByText('Week saved.')).toBeVisible();
     await page.context().clearCookies();
     await signIn(page, DIRECTOR);
     await page.goto('/sports/templates');
-    await expect(page.getByLabel('Row 4 Court 2 home')).toHaveValue('Eagles');
+    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Eagles');
     await page.getByRole('button',{name:'Ambassadors',exact:true}).click();
-    await expect(page.getByLabel('Row 2 Court 1 home')).toHaveValue('Team 1');
-    await expect(page.getByText('Four friendlies, then seven single-elimination games.', { exact: false })).toBeVisible();
-    await expect(page.getByLabel('Row 6 Court 1 home')).toHaveValue('Draw seed 1');
+    await expect(page.getByLabel('Row 3 Court 1 home')).toHaveValue('Team 1');
+    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Team 5');
+    await expect(page.getByLabel('Location')).toHaveValue('School');
+    await page.getByLabel('Basketball schedule').selectOption('rainy');
+    await expect(page.getByLabel('Row 3 Court 1 away')).toHaveValue('Team 8');
+    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveCount(0);
+    await page.getByLabel('Basketball schedule').selectOption('standard');
     await page.getByLabel('Week', { exact: true }).selectOption('2');
     await expect(page.getByRole('cell', { name: 'Final', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'View earlier saved week' }).click();
