@@ -9,6 +9,10 @@ const season = (division: typeof divisions[number]) => seasonPlan(division).week
 const minutes = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));
 const gameRows = (plan: SheetData) => plan.rows.filter(row => row.teams[0]);
 const labels = (plan: SheetData) => plan.rows.flatMap(row => (row.matchLabels ?? []).filter(Boolean));
+const coachSports = {
+  juniors: ['Soccer', 'Chairball', 'Dodgeball'],
+  ambassadors: ['Soccer', 'Dodgeball', 'Handball'],
+};
 
 it.each(divisions)('opens every scheduled %s session with prayer and warmup, and huddles at the closest break', division => {
   const { weeks } = seasonPlan(division);
@@ -21,7 +25,7 @@ it.each(divisions)('opens every scheduled %s session with prayer and warmup, and
     if (!plan.rows.length) continue;
     expect(plan.rows[0]).toMatchObject({ start: '12:30', end: '12:40', activity: 'Gather and pray' });
     expect(plan.rows[1]).toMatchObject({ start: '12:40', end: '12:50', activity: 'Warmup' });
-    const huddles = plan.rows.filter(row => row.activity.startsWith('Huddle'));
+    const huddles = plan.rows.filter(row => row.activity === 'Huddle');
     expect(huddles).toHaveLength(1);
     const huddle = huddles[0];
     expect(minutes(huddle.end) - minutes(huddle.start)).toBe(15);
@@ -35,7 +39,30 @@ it.each(divisions)('opens every scheduled %s session with prayer and warmup, and
   }
 });
 
-it('keeps the Juniors game counts, preseason dates, and single coach block per sport except Frisbee', () => {
+it.each(divisions)('puts introductions and the huddle before week-one %s games', division => {
+  const { rows } = season(division)[0];
+  expect(rows.slice(0, 4).map(row => row.activity)).toEqual(['Gather and pray', 'Warmup', 'Get to know teams', 'Huddle']);
+  expect(rows[3]).toMatchObject({ start: '13:15', end: '13:30' });
+  expect(rows[4].teams[0]).toBe('Team 1');
+  expect(rows[4].start).toBe('13:30');
+  expect(season(division).slice(1).flatMap(plan => plan.rows).some(row => row.activity === 'Get to know teams')).toBe(false);
+});
+
+it.each(divisions)('schedules dedicated %s coach activity only for the selected sports', division => {
+  const plans = season(division);
+  const coachPlans = plans.filter(plan => plan.rows.some(row => row.activity.includes(COACH_ACTIVITY)));
+  expect(coachPlans.map(plan => plan.sport)).toEqual(coachSports[division]);
+  for (const plan of coachPlans) {
+    expect(plan).toBe(plans.find(week => week.sport === plan.sport));
+    const coached = plan.rows.filter(row => row.activity.includes(COACH_ACTIVITY));
+    expect(coached).toHaveLength(1);
+    expect(coached[0].activity).toBe(COACH_ACTIVITY);
+    expect(minutes(coached[0].end) - minutes(coached[0].start)).toBe(15);
+    expect(plan.rows[plan.rows.indexOf(coached[0]) - 1].activity).toBe('Huddle');
+  }
+});
+
+it('keeps the Juniors game counts and preseason dates', () => {
   const { weeks, playoffFormats, unscheduled } = seasonPlan('juniors');
   expect(unscheduled).toEqual({});
   expect(weeks.filter(week => week.sport.startsWith('Pre-')).map(week => week.sport)).toEqual(['Pre-Volleyball', 'Pre-Soccer']);
@@ -46,7 +73,6 @@ it('keeps the Juniors game counts, preseason dates, and single coach block per s
     expect(labels(plans[1])).toHaveLength(sport === 'Frisbee' ? 5 : 7);
     expect(plans[1].rows.at(-2)?.matchLabels).toEqual(['Final', '']);
     expect(plans[1].rows.filter(row => row.activity.startsWith('Huddle'))[0].start).toBe('13:10');
-    expect(plans.flatMap(plan => plan.rows.filter(row => row.activity.includes(COACH_ACTIVITY)))).toHaveLength(sport === 'Frisbee' ? 0 : 1);
   }
   expect(weeks.find(week => week.date === '2027-03-28')?.rows.at(-1)?.end).toBe('14:50');
 });
@@ -70,7 +96,8 @@ it('matches the new Ambassadors workbook across all six sports', () => {
     expect(plans.flatMap(labels).filter(label => !label.endsWith('league')).sort()).toEqual(['3rd place', '5th place', '7th place', 'Final']);
     expect(plans.at(-1)?.rows.at(-2)?.matchLabels).toContain('Final');
     expect(plans[0].rows.find(row => row.activity.startsWith('Huddle'))?.start).toBe(twoAreas ? '13:15' : '13:20');
-    expect(plans[0].rows.at(-1)?.end).toBe(twoAreas ? '14:45' : '14:50');
+    const extension = sport === 'Basketball' ? 25 : coachSports.ambassadors.includes(sport) ? 15 : 0;
+    expect(minutes(plans[0].rows.at(-1)!.end)).toBe(minutes(twoAreas ? '14:45' : '14:50') + extension);
   }
 });
 
@@ -89,7 +116,10 @@ it('keeps the two-Sunday, one-court rainy Basketball bracket available', () => {
   expect(plans.map(plan => plan.date)).toEqual(['2027-01-03', '2027-01-17']);
   expect(plans.map(plan => plan.courts)).toEqual([['Court 1'], ['Court 1']]);
   expect(plans.map(plan => labels(plan).length)).toEqual([6, 6]);
-  expect(plans[0].rows[2].teams.slice(0, 2)).toEqual(['Team 1', 'Team 8']);
+  expect(plans[0].rows[2].activity).toBe('Get to know teams');
+  expect(plans[0].rows[3].activity).toBe('Huddle');
+  expect(gameRows(plans[0])[0].teams.slice(0, 2)).toEqual(['Team 1', 'Team 8']);
+  expect(plans.flatMap(plan => plan.rows).some(row => row.activity.includes(COACH_ACTIVITY))).toBe(false);
   expect(plans[1].rows.at(-2)?.matchLabels).toEqual(['Final', '']);
   for (const plan of plans) sheet.parse(plan);
 });
@@ -120,7 +150,7 @@ it('rejects double-booked teams and overlapping rows', () => {
 it('requires a team to sit out or take a break after two games in a row', () => {
   const plan = season('ambassadors').find(week => week.sport === 'Dodgeball')!;
   const [first, second] = gameRows(plan).slice(-2);
-  const next = { ...second, start: second.end, end: '14:50' };
+  const next = { ...second, start: second.end, end: '15:05' };
   plan.rows.splice(-1, 1, next);
   first.teams = ['Eagles', 'Tigers', '', ''];
   second.teams = [...first.teams];
@@ -138,7 +168,7 @@ it('exports the location, match labels, activities and blank rows between weeks'
   })));
   const { data, errors } = Papa.parse<Record<string, string>>(csv, { header: true });
   expect(errors).toEqual([]);
-  expect(data[2]).toMatchObject({
+  expect(data[4]).toMatchObject({
     Week: '1', Location: 'School', Activity: 'Sports games',
     'Home 1': "'=1+1", 'Game 2': 'Group B league', 'Away 2': 'Team 6',
   });

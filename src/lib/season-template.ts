@@ -9,7 +9,7 @@ export const division = z.enum(['juniors', 'ambassadors']);
 export type Division = z.infer<typeof division>;
 const text = z.string().max(80);
 const clock = z.iso.time({ precision: -1 });
-export const TEMPLATE_VERSION = 7;
+export const TEMPLATE_VERSION = 8;
 const slot = z.object({
   start: clock, end: clock, activity: text,
   teams: z.tuple([text, text, text, text]),
@@ -72,6 +72,8 @@ const sessionStart = 750;
 const openingActivityMinutes = 10;
 const huddleTarget = 45;
 const huddleMinutes = 15;
+const coachMinutes = 15;
+const coachSports = new Set(['Soccer', 'Chairball', 'Handball', 'Dodgeball']);
 type PlannedGame = SchedulableGame & { label: string; displayTeams: [string, string] };
 
 export function isAmbassadorsBasketball(division: Division, sport: string): boolean {
@@ -110,11 +112,17 @@ function juniorTournament(format: PlayoffFormat): PlannedGame[] {
   ];
 }
 
-function sessionRows(blocks: readonly SessionBlock[], coach: boolean): Slot[] {
+function sessionRows(
+  blocks: readonly SessionBlock[],
+  { opening = false, coach = false }: { opening?: boolean; coach?: boolean } = {},
+): Slot[] {
   const rows = [
     activity(sessionStart, sessionStart + openingActivityMinutes, 'Gather and pray'),
     activity(sessionStart + openingActivityMinutes, sessionStart + 2 * openingActivityMinutes, 'Warmup'),
   ];
+  if (opening) {
+    blocks = [{ minutes: huddleTarget - 2 * openingActivityMinutes, activity: 'Get to know teams' }, ...blocks];
+  }
   let elapsed = 2 * openingActivityMinutes;
   let huddleAfter = 0;
   let nearest = Infinity;
@@ -130,8 +138,12 @@ function sessionRows(blocks: readonly SessionBlock[], coach: boolean): Slot[] {
   let start = sessionStart + 2 * openingActivityMinutes;
   blocks.forEach((block, index) => {
     if (index === huddleAfter) {
-      rows.push(activity(start, start + huddleMinutes, coach ? `Huddle / ${COACH_ACTIVITY}` : 'Huddle'));
+      rows.push(activity(start, start + huddleMinutes, 'Huddle'));
       start += huddleMinutes;
+      if (coach) {
+        rows.push(activity(start, start + coachMinutes, COACH_ACTIVITY));
+        start += coachMinutes;
+      }
     }
     const end = start + block.minutes;
     rows.push('activity' in block
@@ -199,16 +211,16 @@ export function seasonPlan(
     const plan = { date, sport, courts, templateVersion: TEMPLATE_VERSION };
     if (sport === 'Off') return { ...plan, rows: [] };
     if (i === 20) {
-      return { ...plan, rows: sessionRows([{ minutes: 25, activity: sport }, { minutes: 70, activity: sport }], false) };
+      return { ...plan, rows: sessionRows([{ minutes: 25, activity: sport }, { minutes: 70, activity: sport }]) };
     }
     if (sport.startsWith('Pre-')) {
       return { ...plan, rows: sessionRows([
         { minutes: 25, activity: 'Drills' }, { minutes: 25, activity: 'Drills' }, { minutes: 5, activity: 'Water break' },
-      ], false) };
+      ]) };
     }
     const week = sportWeeks.get(sport) ?? 0;
     sportWeeks.set(sport, week + 1);
-    const coach = week === 0 && sport !== 'Frisbee';
+    const sessionActivities = { opening: i === 0, coach: week === 0 && coachSports.has(sport) };
     if (group === 'ambassadors') {
       const session = ambassadorsSession(sport, week, basketball);
       let blocks = session.blocks;
@@ -227,7 +239,7 @@ export function seasonPlan(
           blocks = [...beforePlayoffs, ...day.blocks];
         }
       }
-      return { ...plan, courts: session.courts, location: session.location, rows: sessionRows(blocks, coach) };
+      return { ...plan, courts: session.courts, location: session.location, rows: sessionRows(blocks, sessionActivities) };
     }
     const format = overrides[sport] ?? (sport === 'Frisbee' ? 'placements' : 'tiers');
     playoffFormats[sport] = format;
@@ -237,8 +249,7 @@ export function seasonPlan(
     const blocks = day.blocks.length ? day.blocks : [
       { minutes: 25, activity: 'Team activities' }, { minutes: 15, activity: 'Team recap' },
     ];
-    if (i === 0) blocks.push({ minutes: 30, activity: 'Get to know teams' });
-    return { ...plan, rows: sessionRows(blocks, coach) };
+    return { ...plan, rows: sessionRows(blocks, sessionActivities) };
   });
   return {
     weeks,
