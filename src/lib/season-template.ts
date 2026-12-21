@@ -18,6 +18,7 @@ const slot = z.object({
 export type Slot = z.infer<typeof slot>;
 export const storedSheet = z.object({
   templateVersion: z.number().int().optional(),
+  resetDraw: z.string().uuid().optional(),
   date: z.iso.date(), sport: text.trim().min(1, 'Enter a sport or event.'),
   location: text.optional(),
   courts: z.array(text.trim().min(1, 'Name each court.')).min(1).max(2),

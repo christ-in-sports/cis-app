@@ -46,6 +46,8 @@ import {
   type LeagueGame,
   type RpcGame,
 } from './plan';
+import { sheet } from '../season-template';
+import { templateDraw, templateSchedule } from './template-sync';
 import { usesTwoSundayRotation } from './playoffs';
 import type { Rng } from './rng';
 import { scheduleDay } from './scheduler';
@@ -70,6 +72,8 @@ type BlockStatus = 'setup' | 'league' | 'knockout' | 'completed';
 interface BlockRow {
   id: string;
   season_id: string;
+  starts_on: string | null;
+  ends_on: string | null;
   division: 'juniors' | 'ambassadors';
   sport: string;
   format: BlockFormat;
@@ -87,15 +91,18 @@ interface GameRow {
   round: number;
   status: 'scheduled' | 'completed';
   scheduled_date: string | null;
+  scheduled_time: string | null;
+  court: number | null;
+  label: string;
   group_label: GroupLabel | null;
   winner_place: number | null;
   winner_to_game_id: string | null;
   loser_to_game_id: string | null;
 }
 
-const BLOCK_COLUMNS = 'id, season_id, division, sport, format, league_structure, status, settings';
+const BLOCK_COLUMNS = 'id, season_id, starts_on, ends_on, division, sport, format, league_structure, status, settings';
 const GAME_COLUMNS =
-  'id, sport_block_id, home_team_id, away_team_id, stage, round, status, scheduled_date, group_label, winner_place, winner_to_game_id, loser_to_game_id';
+  'id, sport_block_id, home_team_id, away_team_id, stage, round, status, scheduled_date, scheduled_time, court, label, group_label, winner_place, winner_to_game_id, loser_to_game_id';
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -298,6 +305,53 @@ export function resetSportBlock(db: Db, blockId: string) {
 // Fixtures and brackets
 // ---------------------------------------------------------------------------
 
+export function scheduleFromTemplate(db: Db, blockId: string) {
+  return guard(async () => {
+    const block = await loadBlock(db, blockId);
+    if (block.status === 'completed') bail('This block is completed.');
+    const games = await loadGames(db, blockId);
+    const draw = templateDraw(block, games);
+    if (!draw) return { placed: 0 };
+    const season = await db.from('seasons').select('id, starts_on, ends_on').eq('id', block.season_id).eq('is_current', true).maybeSingle();
+    check(season.error);
+    if (!season.data) return { placed: 0 };
+
+    const [templates, occupied] = await Promise.all([
+      db.from('season_templates').select('week, plan').eq('division', block.division),
+      db.from('games').select('id, scheduled_date, scheduled_time, court, sport_blocks!inner(sport, settings)')
+        .gte('scheduled_date', '2027-01-01').lte('scheduled_date', '2027-12-31'),
+    ]);
+    check(templates.error);
+    check(occupied.error);
+    const saved = new Map((templates.data ?? []).map(row => [row.week as number, sheet.parse(row.plan)]));
+    const reservations = (occupied.data ?? []).map(game => {
+      const owner = game.sport_blocks as unknown as Pick<BlockRow, 'sport' | 'settings'>;
+      const minutes = isKnownSport(owner.sport) ? sportSettings(owner.sport, owner.settings ?? {}).gameMinutes : 20;
+      return { ...game, minutes };
+    });
+    const bounds = {
+      starts_on: [season.data.starts_on, block.starts_on].filter(Boolean).sort().at(-1) ?? null,
+      ends_on: [season.data.ends_on, block.ends_on].filter(Boolean).sort()[0] ?? null,
+    };
+    const items = templateSchedule(draw, saved, bounds, reservations);
+    if (items.length) {
+      const { error } = await db.rpc('set_game_schedule', { p_items: items });
+      check(error);
+    }
+    return { placed: items.length, matched: true };
+  });
+}
+
+// Creation has committed by the time scheduling runs. Report a recoverable
+// scheduling error without asking staff to generate the fixtures a second time.
+async function createAndSchedule(db: Db, block: BlockRow, plan: RpcGame[]) {
+  const games = await createGames(db, block.id, plan);
+  if (block.league_structure !== 'groups' && block.format !== 'knockout') return { games };
+  const result = await scheduleFromTemplate(db, block.id);
+  if (!result.ok) return { games, scheduleError: result.error };
+  return result.matched ? { games, placed: result.placed } : { games };
+}
+
 /** Creates the league stage of a block that has one: a round-robin, or two groups. */
 export function generateLeagueFixtures(db: Db, blockId: string, opts: { rng?: Rng } = {}) {
   return guard(async () => {
@@ -317,7 +371,7 @@ export function generateLeagueFixtures(db: Db, blockId: string, opts: { rng?: Rn
       opts.rng,
       usesTwoSundayRotation(block, teams.length)
     );
-    return { games: await createGames(db, blockId, leagueToRpc(league.fixtures)) };
+    return createAndSchedule(db, block, leagueToRpc(league.fixtures));
   });
 }
 
@@ -363,8 +417,16 @@ export function generateKnockout(db: Db, blockId: string, opts: { rng?: Rng; pla
         games: league.games,
         results: league.results,
       });
-      shape = playoffShape(opts.playoffFormat ??
-        (usesTwoSundayRotation(block, league.teams.length) ? 'placements' : 'tiers'));
+      let format = opts.playoffFormat;
+      if (!format && block.league_structure === 'groups') {
+        const draw = templateDraw(block, await loadGames(db, blockId));
+        if (draw) {
+          const season = await db.from('seasons').select('id').eq('id', block.season_id).eq('is_current', true).maybeSingle();
+          check(season.error);
+          if (season.data) format = draw.format;
+        }
+      }
+      shape = playoffShape(format ?? (usesTwoSundayRotation(block, league.teams.length) ? 'placements' : 'tiers'));
     }
 
     const plan = generateBracket({ seeds, shape });
@@ -373,7 +435,7 @@ export function generateKnockout(db: Db, blockId: string, opts: { rng?: Rng; pla
       console.error('generated an invalid bracket', problems);
       bail('Something went wrong building the bracket. Please try again.');
     }
-    return { games: await createGames(db, blockId, bracketToRpc(plan)) };
+    return createAndSchedule(db, block, bracketToRpc(plan));
   });
 }
 
