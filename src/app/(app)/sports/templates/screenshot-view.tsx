@@ -32,6 +32,7 @@ export function ScreenshotView({ plan, division, week, teamColors, buttonLabel =
             <p className="text-cis-sm font-bold">{DIVISION_NAME[division]} · Week {week}</p>
             <h2 id={title} className="break-words font-cis-display text-cis-display-md">{plan.sport.trim() || 'Schedule'}</h2>
             <p className="text-cis-sm">{plan.date ? formatDay(plan.date) + ', ' + plan.date.slice(0, 4) : 'Date to be set'}</p>
+            {plan.location && <p className="text-cis-sm">{plan.location}</p>}
           </header>
 
           {plan.rows.length === 0 ? (

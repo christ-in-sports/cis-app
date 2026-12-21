@@ -583,7 +583,7 @@ describe('a knockout-only block of seven teams', () => {
 describe('scheduling game days', () => {
   const date = '2030-03-02';
 
-  it('fills the cells, never double-books a team, and keeps blocks off each other\'s courts', async () => {
+  it('reserves courts within each division and never double-books a team', async () => {
     const { season } = await makeSeason({ juniors: 7, ambassadors: 6 });
     current = await makeUser(['program']);
     const jr = await newBlock(season, { division: 'juniors', sport: 'volleyball', format: 'knockout' });
@@ -623,20 +623,21 @@ describe('scheduling game days', () => {
     // Nothing free left, so asking again places nothing.
     expect(await scheduleGameDay({ blockId: jr, ...day })).toMatchObject({ ok: true, placed: 0 });
 
-    // The other block, same date, same times and the one court: it must go around.
-    const sameCourt = await scheduleGameDay({ blockId: am, ...day });
-    expect(sameCourt).toMatchObject({ ok: true, placed: 0 });
-    const twoCourts = await scheduleGameDay({ blockId: am, ...day, courts: 2 });
-    expect(twoCourts.ok).toBe(true);
+    // Ambassadors have their own court 1 at the same six times.
+    expect(await scheduleGameDay({ blockId: am, ...day })).toMatchObject({ ok: true, placed: 6 });
+    const ambassadorGames = (await gamesOf(am)).filter(g => g.scheduled_date === date);
+    expect(ambassadorGames.every(g => g.court === 1)).toBe(true);
+    expect(ambassadorGames.map(g => g.scheduled_time).sort()).toEqual(scheduled.map(g => g.scheduled_time).sort());
 
-    const all = (
-      await pool.query(
-        `select scheduled_time::text t, court from games where scheduled_date = $1 and sport_block_id = any($2)`,
-        [date, [jr, am]]
-      )
-    ).rows as { t: string; court: number }[];
-    expect(new Set(all.map((r) => `${r.t}:${r.court}`)).size).toBe(all.length);
-    expect(all.length).toBeGreaterThan(6);
+    // Another Juniors block must use court 2.
+    const other = await newBlock(season, { division: 'juniors', sport: 'soccer', format: 'league' });
+    await generateLeagueFixtures({ blockId: other });
+    expect(await scheduleGameDay({ blockId: other, ...day })).toMatchObject({ ok: true, placed: 0 });
+    const twoCourts = await scheduleGameDay({ blockId: other, ...day, courts: 2 });
+    expect(twoCourts.ok).toBe(true);
+    const added = (await gamesOf(other)).filter(g => g.scheduled_date === date);
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.every(g => g.court === 2)).toBe(true);
 
     // The rest goes on a later day.
     expect((await scheduleGameDay({ blockId: jr, ...day, date: '2030-03-09' }))).toMatchObject({ ok: true, placed: 3 });

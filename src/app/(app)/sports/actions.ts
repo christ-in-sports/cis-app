@@ -30,6 +30,7 @@ import {
   resetSportBlock as resetSportBlockOp,
   saveSportBlock as saveSportBlockOp,
   scheduleGameDay as scheduleGameDayOp,
+  scheduleFromTemplate as scheduleFromTemplateOp,
   type Outcome,
 } from '@/lib/competition/service';
 import {
@@ -116,4 +117,8 @@ export async function clearGameDay(input: unknown) {
 /** Closes a block and records every team's final place. */
 export async function completeSportBlock(input: unknown) {
   return run(blockIdSchema, input, (db, { blockId }) => completeSportBlockOp(db, blockId));
+}
+
+export async function scheduleFromTemplate(input: unknown) {
+  return run(blockIdSchema, input, (db, { blockId }) => scheduleFromTemplateOp(db, blockId));
 }

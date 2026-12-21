@@ -22,7 +22,7 @@ import type { BlockRecord } from '@/lib/competition/types';
 import { plural } from '@/lib/competition/labels';
 import { PLAYOFF_DETAILS } from '@/lib/competition/playoffs';
 
-import { completeSportBlock, generateKnockout, generateLeagueFixtures } from '../actions';
+import { completeSportBlock, generateKnockout, generateLeagueFixtures, scheduleFromTemplate } from '../actions';
 
 type Key = 'schedule' | 'knockout' | 'complete' | 'generate';
 
@@ -32,6 +32,7 @@ export function ActionsPanel({
   actions,
   primary,
   preview,
+  matchesTemplate,
   playoffOptions,
   viewPlaces,
 }: {
@@ -39,6 +40,7 @@ export function ActionsPanel({
   format: BlockRecord['format'];
   actions: ManageActions;
   primary: Key;
+  matchesTemplate: boolean;
   preview: { block: Pick<BlockRecord, 'format' | 'league_structure'>; teamCount: number } | null;
   playoffOptions: { teamCount: number; initial: PlayoffFormat } | null;
   viewPlaces: string | null;
@@ -49,20 +51,29 @@ export function ActionsPanel({
   const [error, setError] = useState<string | null>(null);
   const [playoffFormat, setPlayoffFormat] = useState<PlayoffFormat>(playoffOptions?.initial ?? 'tiers');
 
-  const run = (job: () => Promise<{ ok: true; games?: number } | { ok: false; error: string }>, say: (games?: number) => string) =>
+  const run = (job: () => Promise<{ ok: true; games?: number; placed?: number; scheduleError?: string } | { ok: false; error: string }>, say: (games?: number) => string) =>
     start(async () => {
       setError(null);
       setDone(null);
       const result = await job();
       if (!result.ok) return setError(result.error);
-      setDone(say('games' in result ? result.games : undefined));
+      const summary = say(result.games);
+      if (result.scheduleError) {
+        setError(summary + ' Scheduling failed. ' + result.scheduleError);
+      } else if (result.placed !== undefined) {
+        const remaining = (result.games ?? 0) - result.placed;
+        const extra = remaining > 0 ? ' ' + plural(remaining, 'game') + ' left to schedule.' : '';
+        setDone(summary + ' ' + plural(result.placed, 'game') + ' scheduled from the template.' + extra);
+      } else {
+        setDone(summary);
+      }
       router.refresh();
     });
 
   const generate = () =>
     run(
       () => (format === 'knockout' ? generateKnockout({ blockId }) : generateLeagueFixtures({ blockId })),
-      (n) => `${plural(n ?? 0, format === 'knockout' ? 'game' : 'fixture')} generated. None are scheduled yet.`
+      (n) => `${plural(n ?? 0, format === 'knockout' ? 'game' : 'fixture')} generated.`
     );
 
   const open = (k: Key, label: string, onClick: () => void) =>
@@ -120,6 +131,20 @@ export function ActionsPanel({
           : fixturePreview(preview.block, preview.teamCount)}
       </ActionNote> : null}
 
+      {matchesTemplate && actions.generate.enabled && (
+        <ActionNote>Matching games will use the season template’s dates, times and courts.</ActionNote>
+      )}
+      {matchesTemplate && actions.schedule.enabled && (
+        <div className="pt-3">
+          <SecondaryButton block disabled={pending} onClick={() => run(async () => {
+            const result = await scheduleFromTemplate({ blockId });
+            return result.ok ? { ok: true, games: result.placed } : result;
+          }, n => n ? plural(n, 'game') + ' scheduled from the template.' :
+            'No matching slots are available. Check the template, block dates and occupied courts.')}>
+            Schedule from template
+          </SecondaryButton>
+        </div>
+      )}
       {row(
         'schedule',
         actions.schedule,
@@ -156,7 +181,7 @@ export function ActionsPanel({
         'knockout',
         actions.knockout,
         actions.knockout.enabled ? (
-          open('knockout', 'Generate knockout', () => run(() => generateKnockout({ blockId, playoffFormat }), (n) => `Knockout generated. ${plural(n ?? 0, 'game')}, none scheduled yet.`))
+          open('knockout', 'Generate knockout', () => run(() => generateKnockout({ blockId, playoffFormat }), (n) => `Knockout generated. ${plural(n ?? 0, 'game')}.`))
         ) : (
           locked('Generate knockout', 'knockout')
         )

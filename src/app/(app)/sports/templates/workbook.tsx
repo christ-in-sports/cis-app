@@ -6,8 +6,10 @@ import { Field, FieldError, SelectInput, TextInput } from '@/components/cis/form
 import { PrimaryButton, SecondaryButton } from '@/components/cis/button';
 import { PlayoffFormatSelect } from '@/components/cis/playoff-format-select';
 import type { PlayoffFormat } from '@/lib/competition/bracket';
+import type { AmbassadorsBasketballPlan } from '@/lib/ambassadors-season';
 import { DIVISION_NAME, formatShortDate, formatClockMeridiem, plural } from '@/lib/competition/labels';
 import { isAmbassadorsBasketball, seasonPlan, sheet, activity, templateTeamCount, TEMPLATE_VERSION, type Division, type SheetData, type Slot } from '@/lib/season-template';
+import { effectiveWeek, showFixtures, type TemplateDraw } from '@/lib/competition/template-sync';
 import { scheduleCsv } from '@/lib/season-template-export';
 import { saveWeek } from './actions';
 import { MatchLabels } from './match-labels';
@@ -19,13 +21,15 @@ const cell = 'min-h-11 w-full bg-transparent px-1 text-center focus:bg-cis-paper
 const border = 'border border-cis-rule';
 const link = 'min-h-11 px-2 font-bold underline disabled:opacity-50';
 
-export function Workbook({ saved, edit, initial, teams }: {
-  teams: { name: string; division: string; color: string | null }[];
+export function Workbook({ saved, edit, initial, teams, draws }: {
+  draws: TemplateDraw[];
+  teams: { id: string; name: string; division: string; color?: string | null }[];
   saved: Saved[]; edit: boolean; initial: Division }) {
   const [group, setGroup] = useState(initial);
   const [formats, setFormats] = useState<Record<Division, Partial<Record<string, PlayoffFormat>>>>({
     juniors: {}, ambassadors: {},
   });
+  const [basketball, setBasketball] = useState<AmbassadorsBasketballPlan>(draws.some(d => d.rainy) ? 'rainy' : 'standard');
   const [index, setIndex] = useState(0);
   const [emptyGame, setEmptyGame] = useState(-1);
   const [options, setOptions] = useState(-1);
@@ -33,24 +37,36 @@ export function Workbook({ saved, edit, initial, teams }: {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [pending, start] = useTransition();
-  const defaults = seasonPlan(group, formats[group]);
-  function weeksFor(division: Division, plans: SheetData[]) {
+  function divisionPlan(division: Division) {
+    const liveFormats = Object.fromEntries(draws.filter(d => d.division === division).map(d => [d.sport, d.format]));
+    return seasonPlan(division, { ...liveFormats, ...formats[division] }, basketball);
+  }
+  const defaults = divisionPlan(group);
+  function previewWeeks(division: Division, plans: SheetData[]) {
     return plans.map((plan, i) => {
       const entry = saved.find(s => s.division === division && s.week === i + 1);
       const legacy = entry && (entry.plan.templateVersion ?? 0) < TEMPLATE_VERSION;
-      return { plan: entry && !legacy ? entry.plan : plan, revision: entry?.revision ?? null, earlier: legacy ? entry.plan : null };
+      return { plan: effectiveWeek(division, plan, entry?.plan), revision: entry?.revision ?? null, earlier: legacy ? entry.plan : null };
     });
   }
-  const weeks = weeksFor(group, defaults.weeks);
+  const weeks = previewWeeks(group, defaults.weeks);
   const week = weeks[index];
   const current = draft ?? week;
   const { plan } = current;
+  const names = new Map(teams.map(team => [team.id, team.name]));
+  function drawFor(division: Division, weekPlan: SheetData) {
+    const rainy = isAmbassadorsBasketball(division, weekPlan.sport) && basketball === 'rainy';
+    return draws.find(d => d.division === division && d.sport === weekPlan.sport && d.rainy === rainy);
+  }
+  const draw = drawFor(group, plan);
+  const display = showFixtures(plan, draw, names);
   const sport = defaults.weeks[index].sport;
+  const previewingRainyBasketball = basketball === 'rainy' && isAmbassadorsBasketball(group, sport);
   const format = defaults.playoffFormats[sport];
   const remaining = defaults.unscheduled[sport]?.length ?? 0;
   const two = plan.courts.length === 2;
   const teamColors = Object.fromEntries(teams.filter(team => team.division === group)
-    .map(team => [team.name.trim().toLowerCase(), team.color]));
+    .map(team => [team.name.trim().toLowerCase(), team.color ?? null]));
   useEffect(() => {
     if (!draft) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -70,11 +86,11 @@ export function Workbook({ saved, edit, initial, teams }: {
   }
   function exportCsv(singleWeek: boolean) {
     const entries = singleWeek
-      ? [{ division: group, week: index + 1, plan }]
+      ? [{ division: group, week: index + 1, plan: display }]
       : divisions.flatMap(division => {
-        const divisionWeeks = division === group ? weeks : weeksFor(division, seasonPlan(division, formats[division]).weeks);
+        const divisionWeeks = division === group ? weeks : previewWeeks(division, divisionPlan(division).weeks);
         return divisionWeeks.map(({ plan: weekPlan }, i) => ({
-          division, week: i + 1, plan: division === group && i === index ? plan : weekPlan,
+          division, week: i + 1, plan: division === group && i === index ? display : showFixtures(weekPlan, drawFor(division, weekPlan), names),
         }));
       });
     const url = URL.createObjectURL(new Blob([scheduleCsv(entries)], { type: 'text/csv;charset=utf-8;' }));
@@ -105,8 +121,8 @@ export function Workbook({ saved, edit, initial, teams }: {
   return <fieldset disabled={pending} className="mx-3.5 min-w-0 space-y-3.5">
     <Sheet className="space-y-3 p-4">
       <p className="text-cis-sm text-cis-ink-muted">{edit
-        ? 'Choose a playoff format to preview the sport. Save a week to share its schedule with staff.'
-        : 'Choose a playoff format to preview the sport. Directors and Program can save changes.'}</p>
+        ? 'Choose a week and save changes to share its schedule with staff.'
+        : 'Directors and Program can save changes to the weekly schedules.'}</p>
       <div className="grid grid-cols-2 gap-2">
         {divisions.map(d => <SecondaryButton key={d} aria-pressed={group === d}
           className={group === d ? 'bg-cis-action text-cis-ink-on-action hover:bg-cis-action-hover' : ''}
@@ -115,9 +131,14 @@ export function Workbook({ saved, edit, initial, teams }: {
       {format && <PlayoffFormatSelect value={format} teamCount={templateTeamCount[group]} onChange={nextFormat => {
         if (go(index)) setFormats(previous => ({ ...previous, [group]: { ...previous[group], [sport]: nextFormat } }));
       }} />}
-      {isAmbassadorsBasketball(group, sport) && <p className="text-cis-sm text-cis-ink-muted">
-        Four friendlies, then seven single-elimination games. Draw all eight playoff seeds at random after the friendlies.
-      </p>}
+      {isAmbassadorsBasketball(group, sport) && <Field label="Basketball schedule">
+        {props => <SelectInput {...props} value={basketball} onChange={event => {
+          if (go(index)) setBasketball(event.target.value === 'rainy' ? 'rainy' : 'standard');
+        }}>
+          <option value="standard">Standard · two courts</option>
+          <option value="rainy">Rainy-day backup · one court</option>
+        </SelectInput>}
+      </Field>}
       {remaining > 0 && <p className="text-cis-sm text-cis-ink-muted">
         {sport} has {plural(remaining, 'game')} to schedule beyond its template Sundays.
       </p>}
@@ -128,7 +149,7 @@ export function Workbook({ saved, edit, initial, teams }: {
           setDraft({ plan: week.earlier!, revision: week.revision });
           setError(''); setMessage('');
         }}>Edit earlier saved week</button>}
-      </div> : week.revision ? <p className="text-cis-sm text-cis-ink-muted">This week shows its saved schedule.</p> : null}
+      </div> : week.revision && !previewingRainyBasketball ? <p className="text-cis-sm text-cis-ink-muted">This week shows its saved schedule.</p> : null}
       <SecondaryButton onClick={() => exportCsv(false)}>Export season CSV</SecondaryButton>
       <details>
         <summary className="cursor-pointer py-2 font-bold underline">Season at a glance</summary>
@@ -156,12 +177,15 @@ export function Workbook({ saved, edit, initial, teams }: {
         <SheetHeading>{DIVISION_NAME[group]} · Week {index + 1}</SheetHeading>
         <div className="flex flex-wrap gap-2">
           <SecondaryButton onClick={() => exportCsv(true)}>Export week CSV</SecondaryButton>
-          <ScreenshotView teamColors={teamColors} plan={plan} division={group} week={index + 1} />
+          <ScreenshotView teamColors={teamColors} plan={display} division={group} week={index + 1} />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Date">{props => <TextInput {...props} type="date" readOnly={!edit} value={plan.date} onChange={e => change({ date: e.target.value })} />}</Field>
         <Field label="Sport or event">{props => <TextInput {...props} readOnly={!edit} value={plan.sport} onChange={e => change({ sport: e.target.value })} />}</Field>
+        {(plan.location || edit) && <Field label="Location" optional>
+          {props => <TextInput {...props} readOnly={!edit} value={plan.location ?? ''} onChange={e => change({ location: e.target.value })} />}
+        </Field>}
       </div>
       {edit && <details>
         <summary className="cursor-pointer py-3 font-bold underline">Court settings and templates</summary>
@@ -177,11 +201,19 @@ export function Workbook({ saved, edit, initial, teams }: {
             const source = weeks[Number(e.target.value)].plan;
             if (window.confirm('Replace this schedule and keep the date and sport?')) change({ rows: source.rows, courts: source.courts });
           }}><option disabled value="">Choose a week</option>{weeks.map(({plan:p},i) => i !== index && <option key={i} value={i}>{i+1} · {p.sport}</option>)}</SelectInput>}</Field>
-          <button className={link} onClick={() => window.confirm('Replace this week with the selected template?') && change(defaults.weeks[index])}>Use selected template for this week</button>
+          <button className={link} onClick={() => {
+            if (!window.confirm('Reset this week to its template and show numbered teams? Save the week to share this change.')) return;
+            setDraft({ revision: current.revision, plan: { ...defaults.weeks[index], resetDraw: draw?.generation } });
+            setError(''); setMessage('');
+          }}>Reset week to template</button>
+          {draw && <button className={link} onClick={() => change({
+            resetDraw: plan.resetDraw === draw.generation ? undefined : draw.generation,
+          })}>{plan.resetDraw === draw.generation ? 'Show fixture teams' : 'Show numbered teams'}</button>}
         </div>
       </details>}
       {!plan.rows.length && <p>No activities scheduled.</p>}
-      {edit && <p className="text-cis-sm text-cis-ink-muted">Tap any cell to edit. Tab moves across and Enter moves down. Scroll across for all courts and row options. Teams can play up to two games in a row across all courts.</p>}
+      {draw && display !== plan && <p className="text-cis-sm text-cis-ink-muted">Team names follow the fixture draw. Resetting the sport block restores numbered teams.</p>}
+      {edit && <p className="text-cis-sm text-cis-ink-muted">Tap a cell to edit. Tab moves across and Enter moves down. Scroll across for all courts and row options. Teams can play up to two games in a row across all courts.</p>}
       <datalist id="team-options">{Array.from({ length: templateTeamCount[group] }, (_, i) =>
         <option key={i} value={'Team ' + (i + 1)} />)}</datalist>
       {!!plan.rows.length && <div className="overflow-x-auto">
@@ -210,10 +242,10 @@ export function Workbook({ saved, edit, initial, teams }: {
                 {edit ? <input className={cell} type="time" aria-label={label + key} data-col={key} value={row[key]} onChange={e => rowChange(i, { [key]: e.target.value })} /> : formatClockMeridiem(row[key])}
               </td>)}
               <td className={border + ' px-1 py-1 text-cis-xs font-bold'}>
-                {game && <MatchLabels courts={plan.courts} labels={row.matchLabels} />}
+                {game && <MatchLabels courts={plan.courts} labels={display.rows[i].matchLabels} />}
               </td>
-              {game ? row.teams.slice(0, two ? 4 : 2).map((team,k) => <td key={k} className={border}>
-                {edit ? <input className={cell} data-col={k} list="team-options" aria-label={label + plan.courts[Math.floor(k/2)] + (k%2 ? ' away' : ' home')} value={team}
+              {game ? display.rows[i].teams.slice(0, two ? 4 : 2).map((team,k) => <td key={k} className={border}>
+                {edit ? <input className={cell} data-col={k} list="team-options" aria-label={label + plan.courts[Math.floor(k/2)] + (k%2 ? ' away' : ' home')} value={team} readOnly={team !== row.teams[k]}
                   onFocus={e => e.target.select()} onChange={e => {
                     const teams: Slot['teams'] = [...row.teams]; teams[k] = e.target.value; setEmptyGame(i); rowChange(i, { teams });
                   }} /> : <TeamName name={team} color={teamColors[team.trim().toLowerCase()]} />}
