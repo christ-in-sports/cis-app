@@ -318,7 +318,8 @@ export function scheduleFromTemplate(db: Db, blockId: string) {
 
     const [templates, occupied] = await Promise.all([
       db.from('season_templates').select('week, plan').eq('division', block.division),
-      db.from('games').select('id, scheduled_date, scheduled_time, court, sport_blocks!inner(sport, settings)')
+      db.from('games').select('id, scheduled_date, scheduled_time, court, sport_blocks!inner(division, sport, settings)')
+        .eq('sport_blocks.division', block.division)
         .gte('scheduled_date', '2027-01-01').lte('scheduled_date', '2027-12-31'),
     ]);
     check(templates.error);
@@ -538,8 +539,8 @@ export function completeSportBlock(db: Db, blockId: string) {
  * Fills a game day's time slots and courts with the block's unscheduled games.
  *
  * Each slot is one game long (the sport's game length), so `slots` x `courts`
- * cells are available. Courts are shared by every block, so cells already held
- * by any block's games on that date are left alone. Calling it again on the
+ * cells are available. Each division has its own courts. Leave slots held
+ * by other blocks in this division alone. Calling it again on the
  * same date only fills what is still free, which is how a knockout bracket
  * drops into open slots once it exists.
  */
@@ -553,7 +554,8 @@ export function scheduleGameDay(db: Db, input: ScheduleGameDayInput) {
     const blockGames = await loadGames(db, input.blockId);
     const { data: dayRows, error } = await db
       .from('games')
-      .select('id, home_team_id, away_team_id, scheduled_time, court')
+      .select('id, home_team_id, away_team_id, scheduled_time, court, sport_blocks!inner(division)')
+      .eq('sport_blocks.division', block.division)
       .eq('scheduled_date', input.date);
     check(error);
 

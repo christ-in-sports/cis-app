@@ -278,6 +278,19 @@ test('generating a grouped block schedules the template and resetting restores t
       "update seasons set ends_on = '2027-05-23' where name = $1 returning id", [SEASON_NAME],
     );
     const id = season.rows[0].id;
+    // A Juniors reservation at the exact opening time leaves Ambassadors court 1 available.
+    await client.query(
+      `with junior_block as (
+         insert into sport_blocks (season_id, division, sport, format, league_structure, status)
+         values ($1, 'juniors', 'handball', 'league', 'round_robin', 'league') returning id
+       )
+       insert into games (sport_block_id, stage, round, label, home_team_id, away_team_id, scheduled_date, scheduled_time, court)
+       select b.id, 'league', 1, 'Round 1', h.id, a.id, '2027-01-03', '12:50', 1
+       from junior_block b
+       join ministry_teams h on h.season_id = $1 and h.name = $2
+       join ministry_teams a on a.season_id = $1 and a.name = $3`,
+      [id, JUNIORS[0], JUNIORS[1]],
+    );
     for (const name of ['E2E Blue', 'E2E Red', 'E2E Green', 'E2E Gold']) {
       await client.query("insert into ministry_teams (name, division, season_id) values ($1, 'ambassadors', $2)", [name, id]);
     }

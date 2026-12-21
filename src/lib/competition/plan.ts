@@ -180,10 +180,8 @@ export interface DayGameRow {
 }
 
 /**
- * The cells of this game day that other games already hold, whichever block they
- * belong to: courts are shared, so a Juniors game at 2:00 on court 1 blocks that
- * cell for an Ambassadors game too. A game whose time is not a slot start of this
- * day's grid cannot be mapped onto it and is ignored.
+ * Map games from this division to the cells they occupy on the day grid.
+ * Times outside the grid or between slot starts are ignored.
  */
 export function placedOnDay(
   rows: readonly DayGameRow[],
