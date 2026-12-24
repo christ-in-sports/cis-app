@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { Client } from 'pg';
 
 const DB_URL = process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
@@ -38,7 +39,7 @@ async function signIn(page: Page, email: string) {
 }
 
 test.use({ viewport: { width: 390, height: 844 } });
-test('Program saves a week that a Director can reopen without changing the other division', async ({page}) => {
+test('Program saves a week that a Director can reopen without changing the other division', async ({page}, testInfo) => {
   await user(PROGRAM,'program');
   await user(DIRECTOR,'director');
   try {
@@ -66,6 +67,33 @@ test('Program saves a week that a Director can reopen without changing the other
       return element.scrollWidth <= element.clientWidth && schedule.getBoundingClientRect().bottom <= element.clientHeight;
     });
     expect(fits).toBe(true);
+    const save = view.getByRole('button', { name: 'Save image' });
+    await expect(save).toBeEnabled({ timeout: 15_000 });
+    const imageDownload = page.waitForEvent('download');
+    await save.click();
+    const image = await imageDownload;
+    expect(image.suggestedFilename()).toBe('cis-juniors-week-1-2027-01-03.png');
+    const png = await readFile(await image.path());
+    expect(png.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    await testInfo.attach('Exported weekly schedule', { body: png, contentType: 'image/png' });
+    const schedule = await view.getByRole('article', { name: 'Weekly schedule' }).boundingBox();
+    expect(png.readUInt32BE(20)).toBeGreaterThanOrEqual(Math.floor(schedule!.height * 2));
+
+    await page.evaluate(() => {
+      Object.defineProperties(navigator, {
+        canShare: { configurable: true, value: () => true },
+        share: { configurable: true, value: async ({ files }: ShareData) => {
+          document.body.dataset.sharedSchedule = files?.[0]?.name;
+        } },
+      });
+    });
+    const share = view.getByRole('button', { name: 'Share', exact: true });
+    await share.click();
+    await expect(page.locator('body')).toHaveAttribute('data-shared-schedule', image.suggestedFilename());
+    await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: () => false }));
+    const fallbackDownload = page.waitForEvent('download');
+    await share.click();
+    expect((await fallbackDownload).suggestedFilename()).toBe(image.suggestedFilename());
     await view.getByRole('button', { name: 'Back to templates' }).click();
     await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Eagles');
     await page.getByRole('button',{name:'Save week'}).click();
