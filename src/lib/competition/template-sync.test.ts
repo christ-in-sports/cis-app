@@ -14,7 +14,7 @@ const fixture = (game: RpcGame): Fixture => ({
 
 function setup(division: Division, sport: string) {
   const ids = Array.from({ length: templateTeamCount[division] }, (_, i) => 'id' + i);
-  const leagueStructure = division === 'juniors' && sport === 'volleyball' ? 'round_robin' : 'groups';
+  const leagueStructure = division === 'juniors' ? 'round_robin' : 'groups';
   const league = generateLeague(ids, leagueStructure, seededRng(15), division === 'juniors');
   const bracket = generateBracket({ seeds: ids, shape: playoffShape(templateFormat(division, sport)) });
   const games = [...leagueToRpc(league.fixtures), ...bracketToRpc(bracket)].map(fixture);
@@ -101,17 +101,17 @@ it('respects a manual court swap and skips an occupied time window on retry', ()
   Object.assign(game, first);
   const displayed = showFixtures(weeks[0], draw, names);
   expect(displayed.rows[2].teams[0]).toBe(names.get(game.home_team_id!));
-  expect(displayed.rows[2].matchLabels?.[0]).toBe('Group B league');
+  expect(displayed.rows[2].matchLabels?.[0]).toBe('League');
   const occupied = [{ ...first, scheduled_time: '12:45:00', minutes: 20 }];
   const retry = templateSchedule(draw, new Map(), windowDates, occupied);
   expect(retry.map(item => item.game_id)).not.toContain(first.game_id);
   expect(retry.map(item => item.game_id)).not.toContain(second.game_id);
 });
 
-it('leaves a mismatched roster and a round robin to the manual scheduler', () => {
+it('leaves a mismatched roster and the older grouped rotation to the manual scheduler', () => {
   const { block, games } = setup('juniors', 'soccer');
   expect(templateDraw({ ...block, division: 'ambassadors' }, games)).toBeNull();
-  expect(templateDraw({ ...block, league_structure: 'round_robin' }, games)).toBeNull();
+  expect(templateDraw({ ...block, league_structure: 'groups' }, games)).toBeNull();
 });
 
 it('uses the revised dates when a saved Ambassadors Basketball plan has two courts', () => {

@@ -54,7 +54,7 @@ test('Program saves a week that a Director can reopen without changing the other
     await expect(page.getByLabel('Date')).toHaveValue('2027-01-17');
     await expect(page.getByRole('heading', { name: 'Juniors · Week 2' })).toBeVisible();
     await page.getByLabel('Week', { exact: true }).selectOption('4');
-    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Team 4');
+    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Team 2');
     await page.getByLabel('Row 3 Court 2 home').fill('Team 1');
     await page.getByRole('button',{name:'Save week'}).click();
     await expect(page.getByRole('alert').filter({ hasText: 'only play once' })).toContainText('only play once');
@@ -65,8 +65,8 @@ test('Program saves a week that a Director can reopen without changing the other
     await expect(view.getByText('Sunday, Jan 31, 2027')).toBeVisible();
     await expect(view.getByRole('columnheader', { name: 'Court 2' })).toBeVisible();
     await expect(view.getByRole('columnheader', { name: 'Match' })).toBeVisible();
-    await expect(view.getByRole('cell', { name: /Court 1.*Group A league.*Court 2.*Group B league/ }).first()).toBeVisible();
-    await expect(view.getByText('Eagles vs Team 5')).toBeVisible();
+    await expect(view.getByRole('cell', { name: /Court 1.*League.*Court 2.*League/ }).first()).toBeVisible();
+    await expect(view.getByText('Eagles vs Team 3')).toBeVisible();
     const fits = await view.evaluate(element => {
       const schedule = element.querySelector('article')!;
       return element.scrollWidth <= element.clientWidth && schedule.getBoundingClientRect().bottom <= element.clientHeight;
@@ -107,6 +107,11 @@ test('Program saves a week that a Director can reopen without changing the other
     await signIn(page, DIRECTOR);
     await page.goto('/sports/templates');
     await expect(page.getByLabel('Sport or event')).toHaveValue('Volleyball');
+    await page.getByLabel('Week', { exact: true }).selectOption('12');
+    await expect(page.getByLabel('Sport or event')).toHaveValue('Frisbee');
+    await expect(page.getByLabel('Row 3 Field 2 home')).toHaveValue('Team 2');
+    await expect(page.getByRole('cell', { name: 'Field 1 · Final' })).toBeVisible();
+    await expect(page.getByLabel('Row 11 end')).toHaveValue('14:55');
     await page.getByLabel('Week', { exact: true }).selectOption('4');
     await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Eagles');
     await page.getByRole('button',{name:'Ambassadors',exact:true}).click();

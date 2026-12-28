@@ -2,7 +2,7 @@ import Papa from 'papaparse';
 import { PLAYOFF_FORMATS, playoffGameCount } from './competition/bracket';
 import { COACH_ACTIVITY } from './competition/playoffs';
 import { scheduleCsv } from './season-template-export';
-import { seasonPlan, seasonWeekNumber, sheet, TEAM_INTRODUCTIONS, type SheetData } from './season-template';
+import { seasonPlan, seasonWeekNumber, juniorLeagueMinutes, sheet, TEAM_INTRODUCTIONS, type SheetData } from './season-template';
 
 const divisions = ['juniors', 'ambassadors'] as const;
 const season = (division: typeof divisions[number]) => seasonPlan(division).weeks;
@@ -34,7 +34,9 @@ it.each(divisions)('opens every scheduled %s session with prayer and warmup, and
     expect(plan.rows.some(row => row.activity === 'Team practice')).toBe(false);
     plan.rows.slice(1).forEach((row, index) => expect(row.start).toBe(plan.rows[index].end));
     for (const row of gameRows(plan)) {
-      expect(division === 'juniors' ? [20] : [15, 20, 25]).toContain(minutes(row.end) - minutes(row.start));
+      const frisbeePlayoff = plan.sport === 'Frisbee' && row.matchLabels?.[0] !== 'League';
+      expect(division === 'juniors' ? [frisbeePlayoff ? 15 : juniorLeagueMinutes(plan.sport)] : [15, 20, 25])
+        .toContain(minutes(row.end) - minutes(row.start));
     }
   }
 });
@@ -62,20 +64,37 @@ it.each(divisions)('schedules dedicated %s coach activity only for the selected 
   }
 });
 
-it('keeps the Juniors game counts and preseason dates', () => {
+it('schedules a complete round robin and playoffs for each Juniors sport', () => {
   const { weeks, playoffFormats, unscheduled } = seasonPlan('juniors');
   expect(unscheduled).toEqual({});
-  expect(weeks.filter(week => week.sport.startsWith('Pre-')).map(week => week.sport)).toEqual(['Pre-Soccer']);
   for (const [sport, format] of Object.entries(playoffFormats)) {
     const plans = weeks.filter(week => week.sport === sport);
-    if (sport === 'Volleyball') continue;
-    expect(format).toBe(sport === 'Frisbee' ? 'placements' : 'tiers');
-    expect(labels(plans[0])).toHaveLength(4);
-    expect(labels(plans[1])).toHaveLength(sport === 'Frisbee' ? 5 : 7);
-    expect(plans[1].rows.at(-2)?.matchLabels).toEqual(['Final', '']);
-    expect(plans[1].rows.filter(row => row.activity.startsWith('Huddle'))[0].start).toBe('13:05');
+    const expectedFormat = sport === 'Volleyball' ? 'placements' : 'tiers';
+    expect(format).toBe(expectedFormat);
+    const pairs = plans.flatMap(plan => plan.rows.flatMap(row =>
+      (row.matchLabels ?? []).flatMap((label, court) => label === 'League' ? [row.teams.slice(2 * court, 2 * court + 2)] : [])));
+    expect(pairs).toHaveLength(15);
+    expect(new Set(pairs.map(pair => pair.sort().join('/'))).size).toBe(15);
+    expect(plans.flatMap(labels)).toHaveLength(15 + playoffGameCount(expectedFormat, 6)!);
+    expect(plans.at(-1)?.rows.at(-2)?.matchLabels).toEqual(['Final', '']);
   }
-  expect(weeks.find(week => week.date === '2027-03-28')?.rows.at(-1)?.end).toBe('14:45');
+  for (const plan of weeks.filter(week => week.rows.length)) {
+    expect(plan.rows.at(-1)?.end).toBe(plan.date === '2027-03-28' ? '14:55' : '14:45');
+  }
+  expect(weeks.find(week => week.date === '2027-02-28')?.rows.some(row => row.activity === 'Pre-Soccer drills')).toBe(true);
+  expect(weeks.find(week => week.date === '2027-04-18')?.rows.at(-2)?.matchLabels).toEqual(['Final', '']);
+});
+
+it('fits two-field Frisbee league games and five shorter playoff games around a standings reset', () => {
+  const [opening, playoffs] = season('juniors').filter(week => week.sport === 'Frisbee');
+  expect(opening.courts).toEqual(['Field 1', 'Field 2']);
+  expect(labels(opening)).toEqual(Array(10).fill('League'));
+  expect(labels(playoffs)).toEqual([
+    ...Array(5).fill('League'), 'Semi-final 1', 'Semi-final 2', '5th place', '3rd place', 'Final',
+  ]);
+  expect(playoffs.rows.find(row => row.activity.startsWith('Finalize standings')))
+    .toMatchObject({ start: '14:00', end: '14:05' });
+  expect(playoffs.rows.at(-1)).toMatchObject({ start: '14:50', end: '14:55' });
 });
 
 it('retains Ambassadors group and placement games for the other five sports', () => {
@@ -144,7 +163,7 @@ it.each(PLAYOFF_FORMATS)('accounts for every game in Juniors %s previews, includ
       sheet.parse(day);
       if (labels(day).includes('Final')) expect(day.rows.at(-2)?.matchLabels).toEqual(['Final', '']);
     }
-    expect(days.flatMap(labels).length + (unscheduled[sport]?.length ?? 0)).toBe((sport === 'Volleyball' ? 15 : 6) + playoffGameCount(format, 6)!);
+    expect(days.flatMap(labels).length + (unscheduled[sport]?.length ?? 0)).toBe(15 + playoffGameCount(format, 6)!);
   }
 });
 

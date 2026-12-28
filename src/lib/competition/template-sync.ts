@@ -1,4 +1,4 @@
-import { isAmbassadorsBasketball, seasonPlan, TEAM_INTRODUCTIONS, templateTeamCount, TEMPLATE_VERSION, type SheetData } from '../season-template';
+import { isAmbassadorsBasketball, juniorRoundRobinSports, seasonPlan, TEAM_INTRODUCTIONS, templateTeamCount, TEMPLATE_VERSION, type SheetData } from '../season-template';
 import type { PlayoffFormat } from './bracket';
 import type { BlockRecord, GameRecord } from './types';
 import type { ScheduleItem } from './plan';
@@ -20,26 +20,27 @@ export type TemplateDraw = {
 export function effectiveWeek(division: BlockRecord['division'], base: SheetData, saved?: SheetData) {
   if (!saved) return base;
   const version = saved.templateVersion ?? 0;
-  if (version < TEMPLATE_VERSION) {
-    if (version < 9 || saved.sport !== base.sport || saved.date !== base.date || base.sport === 'Volleyball' ||
-      (base.sport === 'Basketball' && saved.rows.some(row => row.activity.trim().toLowerCase() === TEAM_INTRODUCTIONS.toLowerCase()))) return base;
+  if (version < (base.templateVersion ?? TEMPLATE_VERSION)) {
+    if (saved.sport !== base.sport || saved.date !== base.date) return base;
+    if (division === 'juniors' && (base.sport !== 'Volleyball' || version < 11)) return base;
+    if (division === 'ambassadors' && (version < 9 || base.sport === 'Volleyball' ||
+      (base.sport === 'Basketball' && saved.rows.some(row => row.activity.trim().toLowerCase() === TEAM_INTRODUCTIONS.toLowerCase())))) return base;
   }
   if (isAmbassadorsBasketball(division, base.sport) && saved.courts.length !== base.courts.length) return base;
   return saved;
 }
 
-export function usesVolleyballRoundRobin(block: Pick<BlockRecord, 'division' | 'sport' | 'format' | 'league_structure'>) {
-  return block.division === 'juniors' && block.sport === 'volleyball' &&
-    block.format === 'league_knockout' && block.league_structure === 'round_robin';
-}
-
 export function supportsTemplateFixtures(block: Pick<BlockRecord, 'division' | 'sport' | 'format' | 'league_structure'>) {
+  if (block.division === 'juniors') {
+    return juniorRoundRobinSports.includes(sportLabel(block.sport)) &&
+      block.format === 'league_knockout' && block.league_structure === 'round_robin';
+  }
   if (block.division === 'ambassadors' && block.sport === 'basketball' && block.format === 'knockout') return true;
-  return block.league_structure === 'groups' || usesVolleyballRoundRobin(block);
+  return block.league_structure === 'groups';
 }
 
 export function templateFormat(division: BlockRecord['division'], sport: string): PlayoffFormat {
-  return division === 'juniors' && sport !== 'frisbee' && sport !== 'volleyball' ? 'tiers' : 'placements';
+  return division === 'juniors' && sport !== 'volleyball' ? 'tiers' : 'placements';
 }
 
 export function templateDraw(block: Pick<BlockRecord, 'sport' | 'division' | 'format' | 'league_structure'>,
@@ -52,7 +53,7 @@ export function templateDraw(block: Pick<BlockRecord, 'sport' | 'division' | 'fo
   const numbered: string[] = [];
   if (oneCourtBasketball) {
     if (playoffs.length !== 12) return null;
-  } else if (usesVolleyballRoundRobin(block)) {
+  } else if (block.league_structure === 'round_robin') {
     const ids = new Set(league.flatMap(game => [game.home_team_id, game.away_team_id]));
     if (ids.has(null) || ids.size !== 6 || league.length !== 15 || league.some(game => game.group_label)) return null;
     numbered.push(...[...ids].filter((id): id is string => !!id).sort());
