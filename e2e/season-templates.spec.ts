@@ -52,7 +52,7 @@ test('Program saves a week that a Director can reopen without changing the other
     await expect(page.getByLabel('Sport or event')).toHaveValue('Volleyball');
     await page.getByRole('button', { name: 'Next week' }).click();
     await expect(page.getByLabel('Date')).toHaveValue('2027-01-17');
-    await expect(page.getByText('Juniors · Week 2')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Juniors · Week 2' })).toBeVisible();
     await page.getByLabel('Week', { exact: true }).selectOption('4');
     await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Team 4');
     await page.getByLabel('Row 3 Court 2 home').fill('Team 1');
