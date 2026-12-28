@@ -22,8 +22,12 @@ import { z } from 'zod';
  */
 export const REGISTRATION_FEE_CENTS: number | null = 10_000;
 
-/** Matches the `payments_method_values` CHECK. */
-export const PAYMENT_METHOD_IDS = ['cash', 'venmo', 'paypal'] as const;
+/**
+ * How an Admin can record that a payment arrived. Matches the
+ * `payments_method_values` CHECK. "Church" is a payment made through the
+ * church; it is recorded by an Admin but not offered to parents on the form.
+ */
+export const PAYMENT_METHOD_IDS = ['cash', 'venmo', 'paypal', 'church'] as const;
 
 export type PaymentMethod = (typeof PAYMENT_METHOD_IDS)[number];
 
@@ -39,6 +43,7 @@ export interface PaymentMethodInfo {
 /** The PayPal link families pay through, shared by the form and the reminder text. */
 export const PAYPAL_URL = 'https://paypal.me/ChristinSports/';
 
+/** The ways the parent form tells families to pay. Church is recorded, not offered. */
 export const PAYMENT_METHODS: readonly PaymentMethodInfo[] = [
   { id: 'cash', label: 'Cash', detail: 'Give it to Maria Ehab or Joseph Tadrous' },
   { id: 'venmo', label: 'Venmo', detail: '@CIS-stantonios' },
@@ -54,6 +59,7 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   cash: 'Cash',
   venmo: 'Venmo',
   paypal: 'PayPal',
+  church: 'Church',
 };
 
 /** The Venmo account families pay, without the @. */

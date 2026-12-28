@@ -66,8 +66,8 @@ describe('recordPaymentSchema', () => {
 });
 
 describe('PAYMENT_METHODS', () => {
-  it('lists one entry per database method, in the order the form shows them', () => {
-    expect(PAYMENT_METHODS.map((m) => m.id)).toEqual([...PAYMENT_METHOD_IDS]);
+  it('offers parents every recordable method except Church, in the order the form shows them', () => {
+    expect(PAYMENT_METHODS.map((m) => m.id)).toEqual(PAYMENT_METHOD_IDS.filter((m) => m !== 'church'));
   });
 });
 

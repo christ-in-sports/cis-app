@@ -187,6 +187,18 @@ describe('record_payments -- what it accepts', () => {
     });
   });
 
+  it('accepts a payment made through the church', async () => {
+    await withTx(pool, async (client) => {
+      const adminId = await makeUser(client, 'pay-church@test.local', 'admin');
+      const { registrationId } = await createRegistration(client);
+
+      await recordAs(client, adminId, registrationId, 10000, 'church');
+
+      const rows = await paymentsFor(client, registrationId);
+      expect(rows.map((r) => r.method)).toEqual(['church']);
+    });
+  });
+
   it.each([
     ['a zero amount', 0, 'cash'],
     ['a negative amount', -500, 'cash'],
