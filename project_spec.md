@@ -246,7 +246,7 @@ Divisions (`juniors` / `ambassadors`) are an attribute on `Registration` and `Te
 | `Game` | id, sport_block_id, home_team_id?, away_team_id?, stage (`league` / `knockout` / `placement`), round, label, group_label?, event_id?, scheduled_date?, scheduled_time?, court?, status, winner_to_game_id?/slot, loser_to_game_id?/slot, winner_place?, loser_place? | belongs to `SportBlock`, optionally `Event`; has one `GameResult`. Knockout games say where the winner and loser go. |
 | `GameResult` | game_id, home_total, away_total, details, winner_team_id?, tiebreak_winner_team_id?, recorded_by, recorded_at | belongs to `Game`. Replaces `GameScore`. `winner_team_id` is null only for a drawn league game. |
 | `SportBlockPlace` | sport_block_id, team_id, place | each team's final place in a completed block; input to the season's overall standings |
-| `Payment` | id, registration_id, amount_cents, method (`cash` / `venmo` / `paypal`), received_at, recorded_by | belongs to `Registration`; many per registration (partial payments) |
+| `Payment` | id, registration_id, amount_cents, method (`cash` / `venmo` / `paypal` / `church`), received_at, recorded_by | belongs to `Registration`; many per registration (partial payments) |
 | `Equipment` | id, item_name, quantity, requested_by_user_id, status | belongs to `User` |
 
 `?` marks an optional (nullable) field. Field notes for `Kid` and `Registration`:
