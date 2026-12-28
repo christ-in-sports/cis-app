@@ -63,14 +63,21 @@ const rainyBasketball: readonly SessionBlock[][] = [
 ];
 
 export type AmbassadorsBasketballPlan = 'standard' | 'rainy';
+export const AMBASSADORS_VOLLEYBALL_MINUTES = 15;
 
 export function ambassadorsSession(sport: string, week: number, basketball: AmbassadorsBasketballPlan) {
   const rainy = sport === 'Basketball' && basketball === 'rainy';
   const twoAreas = !rainy && ['Basketball', 'Dodgeball', 'Frisbee'].includes(sport);
   const venue = ['Soccer', 'Frisbee'].includes(sport) ? 'Field' : 'Court';
+  const blocks = (rainy ? rainyBasketball : twoAreas ? twoAreaSessions : oneAreaSessions)[week] ?? [];
+  // Move the fifth opening game to the second Sunday to fit team introductions.
+  const volleyball = week === 0 ? blocks.slice(0, 4)
+    : week === 1 ? [...oneAreaSessions[0].slice(4), ...blocks] : blocks;
   return {
     courts: twoAreas ? [`${venue} 1`, `${venue} 2`] : [`${venue} 1`],
     location: ['Volleyball', 'Dodgeball'].includes(sport) ? 'CYC' : 'School',
-    blocks: (rainy ? rainyBasketball : twoAreas ? twoAreaSessions : oneAreaSessions)[week] ?? [],
+    blocks: sport === 'Volleyball'
+      ? volleyball.map(block => 'teams' in block ? { ...block, minutes: AMBASSADORS_VOLLEYBALL_MINUTES } : block)
+      : blocks,
   };
 }

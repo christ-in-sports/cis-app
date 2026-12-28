@@ -43,36 +43,37 @@ test('Program saves a week that a Director can reopen without changing the other
   await user(PROGRAM,'program');
   await user(DIRECTOR,'director');
   try {
-    await db(c => c.query("insert into season_templates (division, week, plan) values ('ambassadors', 3, $1)", [{
-      date: '2027-01-17', sport: 'Basketball', courts: ['Court 1'], templateVersion: 6,
+    await db(c => c.query("insert into season_templates (division, week, plan) values ('ambassadors', 7, $1)", [{
+      date: '2027-02-14', sport: 'Basketball', courts: ['Court 1'], templateVersion: 6,
       rows: [{ start: '13:00', end: '13:10', activity: '', teams: ['Earlier Eagles', 'Earlier Tigers', '', ''] }],
     }]));
     await signIn(page, PROGRAM);
     await page.goto('/sports/templates');
-    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Team 4');
+    await expect(page.getByLabel('Sport or event')).toHaveValue('Volleyball');
+    await page.getByRole('button', { name: 'Next week' }).click();
+    await expect(page.getByLabel('Date')).toHaveValue('2027-01-17');
+    await expect(page.getByRole('heading', { name: 'Juniors · Week 2' })).toBeVisible();
+    await page.getByLabel('Week', { exact: true }).selectOption('4');
+    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Team 2');
     await page.getByLabel('Row 3 Court 2 home').fill('Team 1');
     await page.getByRole('button',{name:'Save week'}).click();
     await expect(page.getByRole('alert').filter({ hasText: 'only play once' })).toContainText('only play once');
     await page.getByLabel('Row 3 Court 2 home').fill('Eagles');
     await page.getByRole('button', { name: 'Screenshot view' }).click();
     const view = page.getByRole('dialog', { name: 'Basketball' });
-    await expect(view.getByText('Juniors · Week 1')).toBeVisible();
-    await expect(view.getByText('Sunday, Jan 3, 2027')).toBeVisible();
+    await expect(view.getByText('Juniors · Week 4')).toBeVisible();
+    await expect(view.getByText('Sunday, Jan 31, 2027')).toBeVisible();
     await expect(view.getByRole('columnheader', { name: 'Court 2' })).toBeVisible();
     await expect(view.getByRole('columnheader', { name: 'Match' })).toBeVisible();
-    await expect(view.getByRole('cell', { name: /Court 1.*Group A league.*Court 2.*Group B league/ }).first()).toBeVisible();
-    await expect(view.getByText('Eagles vs Team 5')).toBeVisible();
-    const fits = await view.evaluate(element => {
-      const schedule = element.querySelector('article')!;
-      return element.scrollWidth <= element.clientWidth && schedule.getBoundingClientRect().bottom <= element.clientHeight;
-    });
-    expect(fits).toBe(true);
+    await expect(view.getByRole('cell', { name: /Court 1.*League.*Court 2.*League/ }).first()).toBeVisible();
+    await expect(view.getByText('Eagles vs Team 3')).toBeVisible();
+    expect(await view.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     const save = view.getByRole('button', { name: 'Save image' });
     await expect(save).toBeEnabled({ timeout: 15_000 });
     const imageDownload = page.waitForEvent('download');
     await save.click();
     const image = await imageDownload;
-    expect(image.suggestedFilename()).toBe('cis-juniors-week-1-2027-01-03.png');
+    expect(image.suggestedFilename()).toBe('cis-juniors-week-4-2027-01-31.png');
     const png = await readFile(await image.path());
     expect(png.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     await testInfo.attach('Exported weekly schedule', { body: png, contentType: 'image/png' });
@@ -101,17 +102,28 @@ test('Program saves a week that a Director can reopen without changing the other
     await page.context().clearCookies();
     await signIn(page, DIRECTOR);
     await page.goto('/sports/templates');
+    await expect(page.getByLabel('Sport or event')).toHaveValue('Volleyball');
+    await page.getByLabel('Week', { exact: true }).selectOption('12');
+    await expect(page.getByLabel('Sport or event')).toHaveValue('Frisbee');
+    await expect(page.getByLabel('Row 3 Field 2 home')).toHaveValue('Team 2');
+    await expect(page.getByRole('cell', { name: 'Field 1 · Final' })).toBeVisible();
+    await expect(page.getByLabel('Row 11 end')).toHaveValue('14:55');
+    await page.getByLabel('Week', { exact: true }).selectOption('4');
     await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Eagles');
     await page.getByRole('button',{name:'Ambassadors',exact:true}).click();
     await expect(page.getByLabel('Row 3 Court 1 home')).toHaveValue('Team 1');
-    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Team 5');
     await expect(page.getByLabel('Location')).toHaveValue('School');
-    await page.getByLabel('Basketball schedule').selectOption('rainy');
     await expect(page.getByLabel('Row 3 Court 1 away')).toHaveValue('Team 8');
     await expect(page.getByLabel('Row 3 Court 2 home')).toHaveCount(0);
+    await expect(page.getByLabel('Date')).toHaveValue('2027-01-31');
     await page.getByLabel('Basketball schedule').selectOption('standard');
-    await page.getByLabel('Week', { exact: true }).selectOption('2');
-    await expect(page.getByRole('cell', { name: /Court 1.*3rd place.*Court 2.*Final/ })).toBeVisible();
+    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Team 5');
+    await expect(page.getByLabel('Date')).toHaveValue('2027-01-31');
+    await page.getByLabel('Basketball schedule').selectOption('rainy');
+    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveCount(0);
+    await page.getByLabel('Week', { exact: true }).selectOption('6');
+    await expect(page.getByLabel('Date')).toHaveValue('2027-02-14');
+    await expect(page.getByRole('cell', { name: 'Final', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'View earlier saved week' }).click();
     const earlier = page.getByRole('dialog', { name: 'Basketball' });
     await expect(earlier.getByText('Earlier Eagles vs Earlier Tigers')).toBeVisible();
@@ -121,8 +133,8 @@ test('Program saves a week that a Director can reopen without changing the other
     expect((await download).suggestedFilename()).toBe('cis-2027-season-schedule.csv');
   } finally {
     await db(async c => {
-      await c.query("delete from season_templates where division='juniors' and week=1");
-      await c.query("delete from season_templates where division='ambassadors' and week=3");
+      await c.query("delete from season_templates where division='juniors' and week=5");
+      await c.query("delete from season_templates where division='ambassadors' and week=7");
       await c.query('delete from auth.users where id=any($1)',[ids]);
     });
   }

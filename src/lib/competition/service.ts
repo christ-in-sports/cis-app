@@ -47,7 +47,7 @@ import {
   type RpcGame,
 } from './plan';
 import { sheet } from '../season-template';
-import { templateDraw, templateSchedule } from './template-sync';
+import { supportsTemplateFixtures, templateDraw, templateSchedule } from './template-sync';
 import { usesTwoSundayRotation } from './playoffs';
 import type { Rng } from './rng';
 import { scheduleDay } from './scheduler';
@@ -347,7 +347,7 @@ export function scheduleFromTemplate(db: Db, blockId: string) {
 // scheduling error without asking staff to generate the fixtures a second time.
 async function createAndSchedule(db: Db, block: BlockRow, plan: RpcGame[]) {
   const games = await createGames(db, block.id, plan);
-  if (block.league_structure !== 'groups' && block.format !== 'knockout') return { games };
+  if (!supportsTemplateFixtures(block)) return { games };
   const result = await scheduleFromTemplate(db, block.id);
   if (!result.ok) return { games, scheduleError: result.error };
   return result.matched ? { games, placed: result.placed } : { games };
@@ -419,7 +419,7 @@ export function generateKnockout(db: Db, blockId: string, opts: { rng?: Rng; pla
         results: league.results,
       });
       let format = opts.playoffFormat;
-      if (!format && block.league_structure === 'groups') {
+      if (!format && supportsTemplateFixtures(block)) {
         const draw = templateDraw(block, await loadGames(db, blockId));
         if (draw) {
           const season = await db.from('seasons').select('id').eq('id', block.season_id).eq('is_current', true).maybeSingle();

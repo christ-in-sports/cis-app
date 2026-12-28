@@ -15,6 +15,8 @@ import { LockedField } from '@/components/cis/manage-parts';
 import { DIVISION_NAME, DIVISION_ORDER, sportLabel } from '@/lib/competition/labels';
 import { formatNote, lockedNote } from '@/lib/competition/manage';
 import { SPORTS, isKnownSport, sportSettings, type KnownSport } from '@/lib/competition/scores';
+import { juniorLeagueMinutes } from '@/lib/season-template';
+import { supportsTemplateFixtures } from '@/lib/competition/template-sync';
 
 import { saveSportBlock } from '../actions';
 import { FormFrame, FormSection } from './form-frame';
@@ -65,6 +67,9 @@ export function BlockForm({
   const set = <K extends keyof BlockFormValues>(key: K, value: BlockFormValues[K]) => setV((p) => ({ ...p, [key]: value }));
   const known = isKnownSport(v.sport);
   const defaults = known ? sportSettings(v.sport) : {};
+  const templateMinutes = v.division === 'juniors' && supportsTemplateFixtures({
+    division: v.division, sport: v.sport, format: v.format, league_structure: v.leagueStructure,
+  }) ? juniorLeagueMinutes(sportLabel(v.sport)) : undefined;
   const num = (text: string) => (text === '' ? undefined : Number(text));
 
   const save = () =>
@@ -79,7 +84,7 @@ export function BlockForm({
         startsOn: v.startsOn || null,
         endsOn: v.endsOn || null,
         settings: {
-          gameMinutes: v.settings.gameMinutes,
+          gameMinutes: v.settings.gameMinutes ?? (editing ? undefined : templateMinutes),
           ...(v.sport === 'volleyball' ? { maxSets: v.settings.maxSets } : {}),
           ...(v.sport === 'dodgeball' ? { maxRounds: v.settings.maxRounds } : {}),
         },
@@ -111,7 +116,10 @@ export function BlockForm({
         ) : (
           <>
             <ChoiceGroup name="sport" legend="Sport" choices={SPORT_CHOICES} value={known ? (v.sport as KnownSport) : ''} onChange={(s) => set('sport', s)} />
-            <ChoiceGroup name="division" legend="Division" choices={DIVISION_CHOICES} value={v.division} onChange={(d) => set('division', d)} />
+            <ChoiceGroup name="division" legend="Division" choices={DIVISION_CHOICES} value={v.division} onChange={(d) => {
+              if (editing) set('division', d);
+              else setV(previous => ({ ...previous, division: d, leagueStructure: d === 'juniors' ? 'round_robin' : 'groups' }));
+            }} />
           </>
         )}
       </FormSection>
@@ -164,7 +172,7 @@ export function BlockForm({
               inputMode="numeric"
               min={5}
               max={180}
-              placeholder={String(defaults.gameMinutes ?? 20)}
+              placeholder={String((editing ? undefined : templateMinutes) ?? defaults.gameMinutes ?? 20)}
               value={v.settings.gameMinutes ?? ''}
               onChange={(e) => set('settings', { ...v.settings, gameMinutes: num(e.target.value) })}
             />

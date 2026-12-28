@@ -272,7 +272,7 @@ test('volleyball: every set can be scored, a level set is refused, and points ca
   await expect(page.getByRole('heading', { name: 'Score saved' })).toBeVisible();
 });
 
-test('generating a grouped block schedules the template and resetting restores team numbers', async ({ page }) => {
+test('generating the one-court Basketball bracket schedules the template and resetting restores team numbers', async ({ page }) => {
   const blockId = await withDb(async client => {
     const season = await client.query(
       "update seasons set ends_on = '2027-05-23' where name = $1 returning id", [SEASON_NAME],
@@ -285,7 +285,7 @@ test('generating a grouped block schedules the template and resetting restores t
          values ($1, 'juniors', 'handball', 'league', 'round_robin', 'league') returning id
        )
        insert into games (sport_block_id, stage, round, label, home_team_id, away_team_id, scheduled_date, scheduled_time, court)
-       select b.id, 'league', 1, 'Round 1', h.id, a.id, '2027-01-03', '12:50', 1
+       select b.id, 'league', 1, 'Round 1', h.id, a.id, '2027-01-31', '12:45', 1
        from junior_block b
        join ministry_teams h on h.season_id = $1 and h.name = $2
        join ministry_teams a on a.season_id = $1 and a.name = $3`,
@@ -296,22 +296,23 @@ test('generating a grouped block schedules the template and resetting restores t
     }
     const block = await client.query(
       `insert into sport_blocks (season_id, division, sport, format, league_structure)
-       values ($1, 'ambassadors', 'basketball', 'league_knockout', 'groups') returning id`, [id],
+       values ($1, 'ambassadors', 'basketball', 'knockout', null) returning id`, [id],
     );
     return block.rows[0].id;
   });
   await signIn(page, PROGRAM);
   const manage = '/sports/manage?division=ambassadors&block=' + blockId;
   await page.goto(manage);
-  await page.getByRole('button', { name: 'Generate fixtures' }).click();
+  await page.getByRole('button', { name: 'Generate bracket' }).click();
   await expect(page.getByRole('status')).toContainText('12 games scheduled from the template');
   const opening = await withDb(client => client.query(
     `select t.name from games g join ministry_teams t on t.id = g.home_team_id
-     where g.sport_block_id = $1 and g.scheduled_date = '2027-01-03' and g.scheduled_time = '12:50' and g.court = 1`,
+     where g.sport_block_id = $1 and g.scheduled_date = '2027-01-31' and g.scheduled_time = '12:45' and g.court = 1`,
     [blockId],
   ));
   expect(opening.rowCount).toBe(1);
   await page.goto('/sports/templates?division=ambassadors');
+  await page.getByLabel('Week', { exact: true }).selectOption('4');
   const home = page.getByLabel('Row 3 Court 1 home');
   await expect(home).toHaveValue(opening.rows[0].name);
   await page.getByText('Court settings and templates').click();
@@ -325,7 +326,8 @@ test('generating a grouped block schedules the template and resetting restores t
   await page.getByRole('link', { name: 'Reset block' }).click();
   await page.getByText('I understand these results cannot be recovered').click();
   await page.getByRole('button', { name: 'Reset block' }).click();
-  await expect(page.getByRole('button', { name: 'Generate fixtures' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate bracket' })).toBeVisible();
   await page.goto('/sports/templates?division=ambassadors');
+  await page.getByLabel('Week', { exact: true }).selectOption('4');
   await expect(home).toHaveValue('Team 1');
 });

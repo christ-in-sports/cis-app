@@ -12,7 +12,7 @@ import { SheetHeading, SheetRule } from '@/components/cis/sheet';
 import { StageTracker } from '@/components/cis/stage-tracker';
 import { blockTitle, DIVISION_NAME, formatShortDate, sportLabel } from '@/lib/competition/labels';
 import { countGames, formatNote, manageActions, nextStep, stageTrack } from '@/lib/competition/manage';
-import { templateFormat } from '@/lib/competition/template-sync';
+import { supportsTemplateFixtures, templateFormat } from '@/lib/competition/template-sync';
 import { templateTeamCount } from '@/lib/season-template';
 import { usesTwoSundayRotation } from '@/lib/competition/playoffs';
 
@@ -95,9 +95,7 @@ export default async function ManagePage({
   const leagueTeams = new Set(games.filter(g => g.stage === 'league')
     .flatMap(g => [g.home_team_id, g.away_team_id]).filter(Boolean));
   const playoffTeams = leagueTeams.size || teamCount;
-  const matchesTemplate = playoffTeams === templateTeamCount[division] &&
-    (block.league_structure === 'groups' ||
-      (block.format === 'knockout' && division === 'ambassadors' && block.sport === 'basketball'));
+  const matchesTemplate = playoffTeams === templateTeamCount[division] && supportsTemplateFixtures(block);
   const initialFormat = matchesTemplate ? templateFormat(division, block.sport)
     : usesTwoSundayRotation(block, playoffTeams) ? 'placements' : 'tiers';
   const actions = manageActions(block, teamCount, games);
