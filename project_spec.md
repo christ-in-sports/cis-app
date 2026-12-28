@@ -173,7 +173,7 @@ Full spec: `DESIGN_SYSTEM.md` (companion to this file). Key rules that affect ho
 | Hosting | **Vercel** | Preview deploy per PR, auto-deploy `main` to prod |
 | CI/CD | **GitHub Actions + Vercel** | Lint, type-check, test, build gate before merge |
 
-**C.I.5 app guide.** The signed-in shell provides a floating guide for users with an assigned role. The server matches supported questions to app instructions or read-only current-season sports, kid roster and attendance, and servant registration lookups. It verifies roles on each question and queries Supabase with the viewer’s session under RLS. Coach roster searches require a current team link, parent searches require a linked kid, and servant registration lookups require Director. The guide formats answers in the app and has no model API or saved conversation history.
+**C.I.5 app guide.** The signed-in shell provides a floating guide for users with an assigned role. The server matches supported questions to app instructions or read-only current-season sports, kid roster and attendance, and servant registration lookups. It verifies roles on each question and queries Supabase with the viewer’s session under RLS. Coach roster searches require a current team link, parent searches require a linked kid, and servant registration lookups require Director. Users can enable WebLLM to interpret paraphrases and follow-ups locally. The worker converts supported requests into the same server question grammar, with no access to database results. Model files download from public hosts and may stay in browser cache. The last six exchanges live in memory until the dialog closes.
 
 #### 2.2.1 State Management Approach
 

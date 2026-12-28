@@ -112,3 +112,28 @@
     display: none;
   }
 }
+
+.model {
+  padding: 0.5rem 1rem;
+  background: var(--cis-paper);
+  font-size: 0.875rem;
+}
+
+.model button {
+  min-height: 44px;
+  color: var(--cis-action);
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.messages {
+  max-height: 36dvh;
+  overflow-y: auto;
+}
+
+.messages > div + div {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--cis-rule);
+}

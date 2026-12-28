@@ -51,7 +51,9 @@ describe('preparePhoto', () => {
     jest.clearAllMocks();
     toBlob = jest.fn();
     (global as unknown as { createImageBitmap: jest.Mock }).createImageBitmap = jest.fn().mockResolvedValue(bitmap);
-    jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    // Specify the 2D overload because WebGPU extends getContext as well.
+    const canvas: { getContext(type: '2d'): CanvasRenderingContext2D | null } = HTMLCanvasElement.prototype;
+    jest.spyOn(canvas, 'getContext').mockReturnValue({
       drawImage,
       imageSmoothingQuality: 'low',
     } as unknown as CanvasRenderingContext2D);

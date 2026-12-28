@@ -36,6 +36,13 @@ heading followed by:
 
 ## Decisions
 
+### 2026-12-28 — Interpret C.I.5 paraphrases on the device
+- **Status:** Accepted
+- **Context:** Users want more flexible phrasing and follow-up questions without hosted inference fees.
+- **Decision:** Offer an explicit WebLLM download using Qwen2.5 0.5B in a dedicated browser worker. Use constrained JSON to select a supported question and validate it against the existing grammar. Send the resulting question to the same authenticated server action. Only the latest question and previous interpreted question enter the model. Closing the dialog terminates the worker.
+- **Consequences / tradeoffs:** The model needs WebGPU, about 300 MB of downloads and roughly 1 GB of GPU memory. Basic questions remain available without the model. Small models can misunderstand intent. The server remains responsible for every data read and every factual answer.
+- **Reference:** `project_spec.md` §2.2.
+
 ### 2026-12-28 — Answer C.I.5 questions with in-app queries
 - **Status:** Accepted
 - **Context:** The guide needs to answer CIS questions without per-question model charges and protect kid and servant records.

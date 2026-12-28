@@ -15,6 +15,7 @@
     "emails:build": "UPDATE_EMAIL_TEMPLATES=1 jest src/lib/email/auth-templates.test.ts"
   },
   "dependencies": {
+    "@mlc-ai/web-llm": "^0.2.89",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.106.0",
     "@zxing/browser": "0.2.1",

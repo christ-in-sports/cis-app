@@ -77,7 +77,8 @@ export function answerSports(question: SportsQuestion, data: SportsData, today: 
 
   const sportGames = games.filter((game) => {
     const block = blocks.get(game.sport_block_id);
-    return block && [block.sport, sportLabel(block.sport)].some((sport) => normalize(sport) === question.sport);
+    return block && (question.sport === 'all sports' ||
+      [block.sport, sportLabel(block.sport)].some((sport) => normalize(sport) === question.sport));
   });
   let wins = 0;
   let losses = 0;
