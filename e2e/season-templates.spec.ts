@@ -50,6 +50,9 @@ test('Program saves a week that a Director can reopen without changing the other
     await signIn(page, PROGRAM);
     await page.goto('/sports/templates');
     await expect(page.getByLabel('Sport or event')).toHaveValue('Volleyball');
+    await page.getByRole('button', { name: 'Next week' }).click();
+    await expect(page.getByLabel('Date')).toHaveValue('2027-01-17');
+    await expect(page.getByText('Juniors · Week 2')).toBeVisible();
     await page.getByLabel('Week', { exact: true }).selectOption('4');
     await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Team 4');
     await page.getByLabel('Row 3 Court 2 home').fill('Team 1');
@@ -58,7 +61,7 @@ test('Program saves a week that a Director can reopen without changing the other
     await page.getByLabel('Row 3 Court 2 home').fill('Eagles');
     await page.getByRole('button', { name: 'Screenshot view' }).click();
     const view = page.getByRole('dialog', { name: 'Basketball' });
-    await expect(view.getByText('Juniors · Week 5')).toBeVisible();
+    await expect(view.getByText('Juniors · Week 4')).toBeVisible();
     await expect(view.getByText('Sunday, Jan 31, 2027')).toBeVisible();
     await expect(view.getByRole('columnheader', { name: 'Court 2' })).toBeVisible();
     await expect(view.getByRole('columnheader', { name: 'Match' })).toBeVisible();
@@ -74,7 +77,7 @@ test('Program saves a week that a Director can reopen without changing the other
     const imageDownload = page.waitForEvent('download');
     await save.click();
     const image = await imageDownload;
-    expect(image.suggestedFilename()).toBe('cis-juniors-week-5-2027-01-31.png');
+    expect(image.suggestedFilename()).toBe('cis-juniors-week-4-2027-01-31.png');
     const png = await readFile(await image.path());
     expect(png.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     await testInfo.attach('Exported weekly schedule', { body: png, contentType: 'image/png' });
@@ -112,6 +115,11 @@ test('Program saves a week that a Director can reopen without changing the other
     await expect(page.getByLabel('Row 3 Court 1 away')).toHaveValue('Team 8');
     await expect(page.getByLabel('Row 3 Court 2 home')).toHaveCount(0);
     await expect(page.getByLabel('Date')).toHaveValue('2027-01-31');
+    await page.getByLabel('Basketball schedule').selectOption('standard');
+    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveValue('Team 5');
+    await expect(page.getByLabel('Date')).toHaveValue('2027-01-31');
+    await page.getByLabel('Basketball schedule').selectOption('rainy');
+    await expect(page.getByLabel('Row 3 Court 2 home')).toHaveCount(0);
     await page.getByLabel('Week', { exact: true }).selectOption('6');
     await expect(page.getByLabel('Date')).toHaveValue('2027-02-14');
     await expect(page.getByRole('cell', { name: 'Final', exact: true })).toBeVisible();

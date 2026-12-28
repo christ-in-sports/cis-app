@@ -30,7 +30,7 @@ function downloadImage(image: File) {
 }
 
 export function ScreenshotView({ plan, division, week, teamColors, buttonLabel = 'Screenshot view' }: {
-  plan: SheetData; division: Division; week: number; teamColors: Record<string, string | null>; buttonLabel?: string;
+  plan: SheetData; division: Division; week: number | null; teamColors: Record<string, string | null>; buttonLabel?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const article = useRef<HTMLElement>(null);
@@ -39,7 +39,7 @@ export function ScreenshotView({ plan, division, week, teamColors, buttonLabel =
   const [result, setResult] = useState<{ plan: SheetData; teamColors: typeof teamColors; filename: string; file: File | null }>();
   const [sharing, setSharing] = useState(false);
   const [message, setMessage] = useState('');
-  const filename = `cis-${division}-week-${week}-${plan.date || 'schedule'}.png`;
+  const filename = `cis-${division}-${week === null ? 'off' : `week-${week}`}-${plan.date || 'schedule'}.png`;
   const current = result?.plan === plan && result.teamColors === teamColors && result.filename === filename ? result : undefined;
   const image = current?.file;
 
@@ -99,7 +99,7 @@ export function ScreenshotView({ plan, division, week, teamColors, buttonLabel =
 
         <article ref={article} aria-label="Weekly schedule" className="overflow-hidden rounded-cis-sheet bg-cis-paper-light">
           <header className="border-b-4 border-cis-sport px-4 py-3">
-            <p className="text-cis-sm font-bold">{DIVISION_NAME[division]} · Week {week}</p>
+            <p className="text-cis-sm font-bold">{DIVISION_NAME[division]} · {week === null ? 'Off week' : `Week ${week}`}</p>
             <h2 id={title} className="break-words font-cis-display text-cis-display-md">{plan.sport.trim() || 'Schedule'}</h2>
             <p className="text-cis-sm">{plan.date ? formatDay(plan.date) + ', ' + plan.date.slice(0, 4) : 'Date to be set'}</p>
             {plan.location && <p className="text-cis-sm">{plan.location}</p>}

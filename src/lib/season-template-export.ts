@@ -2,7 +2,7 @@ import Papa from 'papaparse';
 import { DIVISION_NAME } from './competition/labels';
 import type { Division, SheetData } from './season-template';
 
-export function scheduleCsv(weeks: readonly { division: Division; week: number; plan: SheetData }[]): string {
+export function scheduleCsv(weeks: readonly { division: Division; week: number | null; plan: SheetData }[]): string {
   const fields = ['Division', 'Week', 'Date', 'Sport or event', 'Start', 'End', 'Activity',
     'Area 1', 'Home 1', 'Away 1', 'Game 1', 'Area 2', 'Home 2', 'Away 2', 'Game 2', 'Location'];
   const data = weeks.flatMap(({ division, week, plan }, index) => {

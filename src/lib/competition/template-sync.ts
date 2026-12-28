@@ -1,4 +1,4 @@
-import { isAmbassadorsBasketball, seasonPlan, templateTeamCount, TEMPLATE_VERSION, type SheetData } from '../season-template';
+import { isAmbassadorsBasketball, seasonPlan, TEAM_INTRODUCTIONS, templateTeamCount, TEMPLATE_VERSION, type SheetData } from '../season-template';
 import type { PlayoffFormat } from './bracket';
 import type { BlockRecord, GameRecord } from './types';
 import type { ScheduleItem } from './plan';
@@ -21,10 +21,10 @@ export function effectiveWeek(division: BlockRecord['division'], base: SheetData
   if (!saved) return base;
   const version = saved.templateVersion ?? 0;
   if (version < TEMPLATE_VERSION) {
-    // Keep the production overrides already aligned with the revised calendar.
-    if (version !== 9 || saved.sport !== base.sport || saved.date !== base.date) return base;
+    if (version < 9 || saved.sport !== base.sport || saved.date !== base.date || base.sport === 'Volleyball' ||
+      (base.sport === 'Basketball' && saved.rows.some(row => row.activity.trim().toLowerCase() === TEAM_INTRODUCTIONS.toLowerCase()))) return base;
   }
-  if (isAmbassadorsBasketball(division, saved.sport) && saved.courts.length !== 1) return base;
+  if (isAmbassadorsBasketball(division, base.sport) && saved.courts.length !== base.courts.length) return base;
   return saved;
 }
 
@@ -34,7 +34,7 @@ export function usesVolleyballRoundRobin(block: Pick<BlockRecord, 'division' | '
 }
 
 export function supportsTemplateFixtures(block: Pick<BlockRecord, 'division' | 'sport' | 'format' | 'league_structure'>) {
-  if (block.division === 'ambassadors' && block.sport === 'basketball') return block.format === 'knockout';
+  if (block.division === 'ambassadors' && block.sport === 'basketball' && block.format === 'knockout') return true;
   return block.league_structure === 'groups' || usesVolleyballRoundRobin(block);
 }
 
@@ -100,6 +100,7 @@ function findFixture(draw: TemplateDraw, label: string, home: string, away: stri
 
 function matches(plan: SheetData, draw: TemplateDraw) {
   if (plan.sport !== draw.sport) return [];
+  if (isAmbassadorsBasketball(draw.division, draw.sport) && draw.oneCourtBasketball !== (plan.courts.length === 1)) return [];
   return plan.rows.flatMap((row, index) => plan.courts.flatMap((_, court) => {
     const label = row.matchLabels?.[court];
     if (!label) return [];
@@ -139,7 +140,8 @@ type Reservation = Pick<Fixture, 'scheduled_date' | 'scheduled_time' | 'court'> 
 
 export function templateSchedule(draw: TemplateDraw, saved: Map<number, SheetData>,
   block: Pick<BlockRecord, 'starts_on' | 'ends_on'>, occupied: Reservation[]) {
-  const defaults = seasonPlan(draw.division, { [draw.sport]: draw.format });
+  const basketball = isAmbassadorsBasketball(draw.division, draw.sport) && !draw.oneCourtBasketball ? 'standard' : 'rainy';
+  const defaults = seasonPlan(draw.division, { [draw.sport]: draw.format }, basketball);
   const items: ScheduleItem[] = [];
   const reservations = [...occupied];
   const assigned = new Map<string, string>();

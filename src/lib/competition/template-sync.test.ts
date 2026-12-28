@@ -21,12 +21,12 @@ function setup(division: Division, sport: string) {
   const block = { sport, division, league_structure: leagueStructure, format: 'league_knockout' } as const;
   const draw = templateDraw(block, games)!;
   const names = new Map(ids.map(id => [id, 'Club ' + id]));
-  const weeks = seasonPlan(division).weeks.filter(w => w.sport === draw.sport);
+  const weeks = seasonPlan(division, {}, 'standard').weeks.filter(w => w.sport === draw.sport);
   return { draw, block, names, weeks, games };
 }
 
 for (const division of ['juniors', 'ambassadors'] as const) {
-  it.each(Object.keys(seasonPlan(division).playoffFormats))('matches ' + division + ' %s dates, times, courts and teams', sport => {
+  it.each(Object.keys(seasonPlan(division, {}, 'standard').playoffFormats))('matches ' + division + ' %s dates, times, courts and teams', sport => {
     const { draw, names, weeks, games } = setup(division, sport.toLowerCase());
     const scheduled = templateSchedule(draw, new Map(), windowDates, []);
     expect(scheduled).toHaveLength(games.length);
@@ -87,10 +87,10 @@ it('fills rainy Basketball from the full bracket and carries winners into later 
   expect(showFixtures(plan, draw, new Map([[seeds[0], 'Falcons']])).rows.at(-2)?.teams[0]).toBe('Falcons');
 });
 
-it('leaves old grouped Ambassadors Basketball fixtures available for manual scheduling', () => {
-  const league = generateLeague(Array.from({ length: 8 }, (_, i) => 'id' + i), 'groups', seededRng(15));
-  const block = { sport: 'basketball', division: 'ambassadors', format: 'league_knockout', league_structure: 'groups' } as const;
-  expect(templateDraw(block, leagueToRpc(league.fixtures).map(fixture))).toBeNull();
+it('does not apply the rainy Basketball override to the normal fixture rotation', () => {
+  const { draw } = setup('ambassadors', 'basketball');
+  const saved = new Map([[5, seasonPlan('ambassadors').weeks[4]]]);
+  expect(templateSchedule(draw, saved, windowDates, [])).toEqual(templateSchedule(draw, new Map(), windowDates, []));
 });
 
 it('respects a manual court swap and skips an occupied time window on retry', () => {
@@ -122,4 +122,8 @@ it('uses the revised dates when a saved Ambassadors Basketball plan has two cour
   expect(effectiveWeek('ambassadors', plan, revised)).toBe(revised);
   const volleyball = seasonPlan('ambassadors').weeks[0];
   expect(effectiveWeek('ambassadors', volleyball, { ...saved, date: volleyball.date })).toBe(volleyball);
+  expect(effectiveWeek('ambassadors', volleyball, { ...volleyball, templateVersion: 10 })).toBe(volleyball);
+  const juniorBasketball = seasonPlan('juniors').weeks[4];
+  const introductions = seasonPlan('juniors').weeks[0].rows[2];
+  expect(effectiveWeek('juniors', juniorBasketball, { ...juniorBasketball, templateVersion: 9, rows: [introductions] })).toBe(juniorBasketball);
 });

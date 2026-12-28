@@ -2,7 +2,7 @@ import Papa from 'papaparse';
 import { PLAYOFF_FORMATS, playoffGameCount } from './competition/bracket';
 import { COACH_ACTIVITY } from './competition/playoffs';
 import { scheduleCsv } from './season-template-export';
-import { seasonPlan, sheet, type SheetData } from './season-template';
+import { seasonPlan, seasonWeekNumber, sheet, TEAM_INTRODUCTIONS, type SheetData } from './season-template';
 
 const divisions = ['juniors', 'ambassadors'] as const;
 const season = (division: typeof divisions[number]) => seasonPlan(division).weeks;
@@ -39,12 +39,13 @@ it.each(divisions)('opens every scheduled %s session with prayer and warmup, and
   }
 });
 
-it.each(divisions)('starts week-one %s games immediately after warmup', division => {
+it.each(divisions)('runs week-one %s team introductions before huddle and games', division => {
   const { rows } = season(division)[0];
-  expect(rows[2]).toMatchObject({ start: '12:45', activity: '' });
-  expect(rows[2].teams[0]).toBe('Team 1');
-  expect(rows.at(-1)?.end).toBe(division === 'ambassadors' ? '14:45' : '14:25');
-  expect(season(division).flatMap(plan => plan.rows).some(row => row.activity === 'Get to know teams')).toBe(false);
+  expect(rows[2]).toMatchObject({ start: '12:45', end: '13:25', activity: TEAM_INTRODUCTIONS });
+  expect(rows[3]).toMatchObject({ start: '13:25', end: '13:40', activity: 'Huddle' });
+  expect(rows[4].activity).toBe(division === 'juniors' ? 'Pre-Volleyball drills' : '');
+  expect(rows.at(-1)?.end).toBe('14:45');
+  expect(season(division).slice(1).flatMap(plan => plan.rows).some(row => row.activity === TEAM_INTRODUCTIONS)).toBe(false);
 });
 
 it.each(divisions)('schedules dedicated %s coach activity only for the selected sports', division => {
@@ -84,7 +85,7 @@ it('retains Ambassadors group and placement games for the other five sports', ()
     expect(playoffFormats[sport]).toBe('placements');
     const plans = weeks.filter(week => week.sport === sport);
     const twoAreas = ['Dodgeball', 'Frisbee'].includes(sport);
-    expect(plans.map(plan => labels(plan).length)).toEqual(twoAreas ? [8, 8] : [5, 5, 6]);
+    expect(plans.map(plan => labels(plan).length)).toEqual(twoAreas ? [8, 8] : sport === 'Volleyball' ? [4, 6, 6] : [5, 5, 6]);
     expect(plans.every(plan => plan.courts.length === (twoAreas ? 2 : 1))).toBe(true);
     expect(plans.every(plan => plan.location === (['Volleyball', 'Dodgeball'].includes(sport) ? 'CYC' : 'School'))).toBe(true);
     const league = plans.flatMap(plan => plan.rows.flatMap(row =>
@@ -96,8 +97,8 @@ it('retains Ambassadors group and placement games for the other five sports', ()
     expect(plans.flatMap(labels).filter(label => !label.endsWith('league')).sort()).toEqual(['3rd place', '5th place', '7th place', 'Final']);
     expect(plans.at(-1)?.rows.at(-2)?.matchLabels).toContain('Final');
     if (sport === 'Volleyball') {
-      expect(plans.map(plan => plan.rows.at(-1)?.end)).toEqual(['14:45', '14:45', '15:05']);
-      for (const game of plans.flatMap(gameRows)) expect(minutes(game.end) - minutes(game.start)).toBe(20);
+      expect(plans.map(plan => plan.rows.at(-1)?.end)).toEqual(['14:45', '14:35', '14:35']);
+      for (const game of plans.flatMap(gameRows)) expect(minutes(game.end) - minutes(game.start)).toBe(15);
     }
   }
 });
@@ -126,6 +127,14 @@ it('keeps the two-Sunday, one-court rainy Basketball bracket available', () => {
   for (const plan of plans) sheet.parse(plan);
 });
 
+it('restores the normal two-court Basketball preview on the same dates', () => {
+  const plans = seasonPlan('ambassadors', {}, 'standard').weeks.filter(week => week.sport === 'Basketball');
+  expect(plans.map(plan => plan.date)).toEqual(['2027-01-31', '2027-02-14']);
+  expect(plans.map(plan => labels(plan).length)).toEqual([8, 8]);
+  expect(plans.every(plan => plan.courts.length === 2)).toBe(true);
+  for (const plan of plans) sheet.parse(plan);
+});
+
 it.each(PLAYOFF_FORMATS)('accounts for every game in Juniors %s previews, including overflow', format => {
   const sports = Object.keys(seasonPlan('juniors').playoffFormats);
   const { weeks, unscheduled } = seasonPlan('juniors', Object.fromEntries(sports.map(sport => [sport, format])));
@@ -148,11 +157,12 @@ it('opens both divisions with three Volleyball Sundays before two Basketball Sun
       .toEqual(['2027-01-31', '2027-02-14']);
   }
   const volleyball = season('juniors').filter(week => week.sport === 'Volleyball');
-  expect(volleyball.map(week => labels(week).length)).toEqual([8, 7, 3]);
-  const pairs = volleyball.slice(0, 2).flatMap(week => week.rows.flatMap(row =>
-    [row.teams.slice(0, 2), row.teams.slice(2)].filter(pair => pair.every(Boolean))));
+  expect(volleyball.map(week => labels(week).length)).toEqual([4, 7, 7]);
+  expect(volleyball.map(week => week.rows.at(-1)?.end)).toEqual(['14:45', '14:45', '14:45']);
+  const pairs = volleyball.flatMap(week => week.rows.flatMap(row =>
+    (row.matchLabels ?? []).flatMap((label, court) => label === 'League' ? [row.teams.slice(court * 2, court * 2 + 2)] : [])));
   expect(new Set(pairs.map(pair => pair.sort().join('/'))).size).toBe(15);
-  expect(labels(volleyball[2])).toEqual(['5th place', '3rd place', 'Final']);
+  expect(labels(volleyball[2]).slice(-3)).toEqual(['5th place', '3rd place', 'Final']);
 });
 
 it('rejects double-booked teams and overlapping rows', () => {
@@ -180,17 +190,19 @@ it('requires a team to sit out or take a break after two games in a row', () => 
 
 it('exports the location, match labels, activities and blank rows between weeks', () => {
   const [first, off, second] = season('ambassadors');
-  gameRows(first)[0].teams[0] = '=1+1';
+  const firstGame = gameRows(first)[0];
+  firstGame.teams[0] = '=1+1';
   const csv = scheduleCsv([first, off, second].map((plan, index) => ({
-    division: 'ambassadors', week: index + 1, plan,
+    division: 'ambassadors', week: seasonWeekNumber(index), plan,
   })));
   const { data, errors } = Papa.parse<Record<string, string>>(csv, { header: true });
   expect(errors).toEqual([]);
-  expect(data[2]).toMatchObject({
+  expect(data[first.rows.indexOf(firstGame)]).toMatchObject({
     Week: '1', Location: 'CYC', Activity: 'Sports games',
     'Home 1': "'=1+1", 'Game 1': 'Group A league', 'Away 1': 'Team 2',
   });
-  expect(data[first.rows.length + 1]).toMatchObject({ Week: '2', 'Sport or event': 'Off', Start: '' });
+  expect(data[first.rows.length + 1]).toMatchObject({ Week: '', 'Sport or event': 'Off', Start: '' });
+  expect(data[first.rows.length + 3]).toMatchObject({ Week: '2', Date: '2027-01-17' });
   expect(data.flatMap((row, index) => Object.values(row).every(value => value === '') ? [index] : []))
     .toEqual([first.rows.length, first.rows.length + 2]);
 });

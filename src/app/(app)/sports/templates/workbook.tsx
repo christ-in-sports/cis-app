@@ -7,7 +7,8 @@ import { PrimaryButton, SecondaryButton } from '@/components/cis/button';
 import { PlayoffFormatSelect } from '@/components/cis/playoff-format-select';
 import type { PlayoffFormat } from '@/lib/competition/bracket';
 import { DIVISION_NAME, formatShortDate, formatClockMeridiem, plural } from '@/lib/competition/labels';
-import { isAmbassadorsBasketball, seasonPlan, sheet, activity, templateTeamCount, type Division, type SheetData, type Slot } from '@/lib/season-template';
+import { isAmbassadorsBasketball, seasonPlan, seasonWeekNumber, sheet, activity, templateTeamCount, type Division, type SheetData, type Slot } from '@/lib/season-template';
+import type { AmbassadorsBasketballPlan } from '@/lib/ambassadors-season';
 import { effectiveWeek, showFixtures, type TemplateDraw } from '@/lib/competition/template-sync';
 import { scheduleCsv } from '@/lib/season-template-export';
 import { saveWeek } from './actions';
@@ -28,6 +29,7 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
   const [formats, setFormats] = useState<Record<Division, Partial<Record<string, PlayoffFormat>>>>({
     juniors: {}, ambassadors: {},
   });
+  const [basketball, setBasketball] = useState<AmbassadorsBasketballPlan>('rainy');
   const [index, setIndex] = useState(0);
   const [emptyGame, setEmptyGame] = useState(-1);
   const [options, setOptions] = useState(-1);
@@ -37,7 +39,7 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
   const [pending, start] = useTransition();
   function divisionPlan(division: Division) {
     const liveFormats = Object.fromEntries(draws.filter(d => d.division === division).map(d => [d.sport, d.format]));
-    return seasonPlan(division, { ...liveFormats, ...formats[division] });
+    return seasonPlan(division, { ...liveFormats, ...formats[division] }, basketball);
   }
   const defaults = divisionPlan(group);
   function previewWeeks(division: Division, plans: SheetData[]) {
@@ -49,16 +51,21 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
   }
   const weeks = previewWeeks(group, defaults.weeks);
   const week = weeks[index];
+  const weekNumber = seasonWeekNumber(index);
+  const weekTitle = weekNumber === null ? 'Off week' : `Week ${weekNumber}`;
+  const previousWeek = weeks.findLastIndex((_, i) => i < index && seasonWeekNumber(i) !== null);
+  const nextWeek = weeks.findIndex((_, i) => i > index && seasonWeekNumber(i) !== null);
   const current = draft ?? week;
   const { plan } = current;
   const names = new Map(teams.map(team => [team.id, team.name]));
   function drawFor(division: Division, weekPlan: SheetData) {
-    return draws.find(d => d.division === division && d.sport === weekPlan.sport);
+    return draws.find(d => d.division === division && d.sport === weekPlan.sport &&
+      (!isAmbassadorsBasketball(division, d.sport) || d.oneCourtBasketball === (weekPlan.courts.length === 1)));
   }
   const draw = drawFor(group, plan);
   const display = showFixtures(plan, draw, names);
   const sport = defaults.weeks[index].sport;
-  const format = isAmbassadorsBasketball(group, plan.sport) ? undefined : defaults.playoffFormats[sport];
+  const format = defaults.playoffFormats[sport];
   const remaining = defaults.unscheduled[sport]?.length ?? 0;
   const two = plan.courts.length === 2;
   const teamColors = Object.fromEntries(teams.filter(team => team.division === group)
@@ -82,17 +89,17 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
   }
   function exportCsv(singleWeek: boolean) {
     const entries = singleWeek
-      ? [{ division: group, week: index + 1, plan: display }]
+      ? [{ division: group, week: weekNumber, plan: display }]
       : divisions.flatMap(division => {
         const divisionWeeks = division === group ? weeks : previewWeeks(division, divisionPlan(division).weeks);
         return divisionWeeks.map(({ plan: weekPlan }, i) => ({
-          division, week: i + 1, plan: division === group && i === index ? display : showFixtures(weekPlan, drawFor(division, weekPlan), names),
+          division, week: seasonWeekNumber(i), plan: division === group && i === index ? display : showFixtures(weekPlan, drawFor(division, weekPlan), names),
         }));
       });
     const url = URL.createObjectURL(new Blob([scheduleCsv(entries)], { type: 'text/csv;charset=utf-8;' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = singleWeek ? `cis-${group}-week-${index + 1}.csv` : 'cis-2027-season-schedule.csv';
+    link.download = singleWeek ? `cis-${group}-${weekNumber === null ? `off-${plan.date}` : `week-${weekNumber}`}.csv` : 'cis-2027-season-schedule.csv';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -127,13 +134,20 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
       {format && <PlayoffFormatSelect value={format} teamCount={templateTeamCount[group]} onChange={nextFormat => {
         if (go(index)) setFormats(previous => ({ ...previous, [group]: { ...previous[group], [sport]: nextFormat } }));
       }} />}
-      {isAmbassadorsBasketball(group, plan.sport) && <p className="text-cis-sm text-cis-ink-muted">One-court bracket, including rainy days.</p>}
+      {isAmbassadorsBasketball(group, sport) && <Field label="Basketball schedule">
+        {props => <SelectInput {...props} value={basketball} onChange={event => {
+          if (go(index)) setBasketball(event.target.value === 'standard' ? 'standard' : 'rainy');
+        }}>
+          <option value="rainy">Rainy day · one court</option>
+          <option value="standard">Normal · requires two courts</option>
+        </SelectInput>}
+      </Field>}
       {remaining > 0 && <p className="text-cis-sm text-cis-ink-muted">
         {sport} has {plural(remaining, 'game')} to schedule beyond its template Sundays.
       </p>}
       {week.earlier ? <div className="flex flex-wrap items-center gap-2">
         <p className="text-cis-sm text-cis-ink-muted">This week has a schedule saved under the earlier template.</p>
-        <ScreenshotView plan={week.earlier} division={group} week={index + 1} teamColors={teamColors} buttonLabel="View earlier saved week" />
+        <ScreenshotView plan={week.earlier} division={group} week={weekNumber} teamColors={teamColors} buttonLabel="View earlier saved week" />
         {edit && !draft && <button className={link} onClick={() => {
           setDraft({ plan: week.earlier!, revision: week.revision });
           setError(''); setMessage('');
@@ -145,7 +159,7 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
         <table className="w-full text-left text-cis-sm">
           <thead><tr><th>Week</th><th>Date</th><th>Sport or event</th></tr></thead>
           <tbody>{weeks.map(({plan:p},i) => <tr key={i} className={i === index ? 'bg-cis-paper font-bold' : 'border-t border-cis-rule'}>
-            <td>{i+1}</td><td>{formatShortDate(p.date)}</td>
+            <td>{seasonWeekNumber(i) ?? '—'}</td><td>{formatShortDate(p.date)}</td>
             <td><button className={link} onClick={e => {
               const details = e.currentTarget.closest('details');
               if (go(i) && details) details.open = false;
@@ -154,19 +168,19 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
         </table>
       </details>
       <Field label="Week">{props => <SelectInput {...props} value={index} onChange={e => go(Number(e.target.value))}>
-        {weeks.map(({ plan: p }, i) => <option key={i} value={i}>{i + 1} · {formatShortDate(p.date)} · {p.sport}</option>)}
+        {weeks.map(({ plan: p }, i) => <option key={i} value={i}>{seasonWeekNumber(i) ?? 'Off'} · {formatShortDate(p.date)}{p.sport === 'Off' ? '' : ` · ${p.sport}`}</option>)}
       </SelectInput>}</Field>
       <div className="flex justify-between">
-        <button className={link} disabled={!index} onClick={() => go(index - 1)}>Previous week</button>
-        <button className={link} disabled={index === 20} onClick={() => go(index + 1)}>Next week</button>
+        <button className={link} disabled={previousWeek === -1} onClick={() => go(previousWeek)}>Previous week</button>
+        <button className={link} disabled={nextWeek === -1} onClick={() => go(nextWeek)}>Next week</button>
       </div>
     </Sheet>
     <Sheet className="space-y-3 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <SheetHeading>{DIVISION_NAME[group]} · Week {index + 1}</SheetHeading>
+        <SheetHeading>{DIVISION_NAME[group]} · {weekTitle}</SheetHeading>
         <div className="flex flex-wrap gap-2">
           <SecondaryButton onClick={() => exportCsv(true)}>Export week CSV</SecondaryButton>
-          <ScreenshotView teamColors={teamColors} plan={display} division={group} week={index + 1} />
+          <ScreenshotView teamColors={teamColors} plan={display} division={group} week={weekNumber} />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -189,7 +203,7 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
           <Field label="Copy times, courts and games from">{props => <SelectInput {...props} value="" onChange={e => {
             const source = weeks[Number(e.target.value)].plan;
             if (window.confirm('Replace this schedule and keep the date and sport?')) change({ rows: source.rows, courts: source.courts });
-          }}><option disabled value="">Choose a week</option>{weeks.map(({plan:p},i) => i !== index && <option key={i} value={i}>{i+1} · {p.sport}</option>)}</SelectInput>}</Field>
+          }}><option disabled value="">Choose a week</option>{weeks.map(({plan:p},i) => i !== index && <option key={i} value={i}>{seasonWeekNumber(i) ?? 'Off'} · {formatShortDate(p.date)} · {p.sport}</option>)}</SelectInput>}</Field>
           <button className={link} onClick={() => {
             if (!window.confirm('Reset this week to its template and show numbered teams? Save the week to share this change.')) return;
             setDraft({ revision: current.revision, plan: { ...defaults.weeks[index], resetDraw: draw?.generation } });
