@@ -3,7 +3,7 @@ import { generateLeague } from './fixtures';
 import { generateBracket, playoffShape } from './bracket';
 import { bracketToRpc, leagueToRpc, type RpcGame } from './plan';
 import { seededRng } from './rng';
-import { templateDraw, showFixtures, templateSchedule, templateFormat, type Fixture } from './template-sync';
+import { effectiveWeek, templateDraw, showFixtures, templateSchedule, templateFormat, type Fixture } from './template-sync';
 
 const windowDates = { starts_on: null, ends_on: null };
 const fixture = (game: RpcGame): Fixture => ({
@@ -14,10 +14,11 @@ const fixture = (game: RpcGame): Fixture => ({
 
 function setup(division: Division, sport: string) {
   const ids = Array.from({ length: templateTeamCount[division] }, (_, i) => 'id' + i);
-  const league = generateLeague(ids, 'groups', seededRng(15), division === 'juniors');
+  const leagueStructure = division === 'juniors' && sport === 'volleyball' ? 'round_robin' : 'groups';
+  const league = generateLeague(ids, leagueStructure, seededRng(15), division === 'juniors');
   const bracket = generateBracket({ seeds: ids, shape: playoffShape(templateFormat(division, sport)) });
   const games = [...leagueToRpc(league.fixtures), ...bracketToRpc(bracket)].map(fixture);
-  const block = { sport, division, league_structure: 'groups', format: 'league_knockout' } as const;
+  const block = { sport, division, league_structure: leagueStructure, format: 'league_knockout' } as const;
   const draw = templateDraw(block, games)!;
   const names = new Map(ids.map(id => [id, 'Club ' + id]));
   const weeks = seasonPlan(division).weeks.filter(w => w.sport === draw.sport);
@@ -62,10 +63,10 @@ it('uses current names and restores numbered slots after either kind of reset', 
 });
 
 it('respects saved times, occupied courts, block bounds and previously played games', () => {
-  const { draw, weeks } = setup('ambassadors', 'basketball');
+  const { draw, weeks } = setup('ambassadors', 'dodgeball');
   const first = weeks[0];
   first.rows[2].start = '12:51';
-  const saved = new Map([[1, first]]);
+  const saved = new Map([[12, first]]);
   const bounds = { ...windowDates, ends_on: first.date };
   const items = templateSchedule(draw, saved, bounds, []);
   expect(items).toHaveLength(8);
@@ -80,10 +81,16 @@ it('fills rainy Basketball from the full bracket and carries winners into later 
   const games = bracketToRpc(generateBracket({ seeds, shape: 'full' })).map(fixture);
   const draw = templateDraw({ sport: 'basketball', division: 'ambassadors', format: 'knockout', league_structure: null }, games)!;
   expect(templateSchedule(draw, new Map(), windowDates, [])).toHaveLength(12);
-  const plan = seasonPlan('ambassadors', {}, 'rainy').weeks[2];
+  const plan = seasonPlan('ambassadors').weeks[6];
   const final = games.find(g => g.label === 'Final')!;
   final.home_team_id = seeds[0];
   expect(showFixtures(plan, draw, new Map([[seeds[0], 'Falcons']])).rows.at(-2)?.teams[0]).toBe('Falcons');
+});
+
+it('leaves old grouped Ambassadors Basketball fixtures available for manual scheduling', () => {
+  const league = generateLeague(Array.from({ length: 8 }, (_, i) => 'id' + i), 'groups', seededRng(15));
+  const block = { sport: 'basketball', division: 'ambassadors', format: 'league_knockout', league_structure: 'groups' } as const;
+  expect(templateDraw(block, leagueToRpc(league.fixtures).map(fixture))).toBeNull();
 });
 
 it('respects a manual court swap and skips an occupied time window on retry', () => {
@@ -105,4 +112,14 @@ it('leaves a mismatched roster and a round robin to the manual scheduler', () =>
   const { block, games } = setup('juniors', 'soccer');
   expect(templateDraw({ ...block, division: 'ambassadors' }, games)).toBeNull();
   expect(templateDraw({ ...block, league_structure: 'round_robin' }, games)).toBeNull();
+});
+
+it('uses the revised dates when a saved Ambassadors Basketball plan has two courts', () => {
+  const plan = seasonPlan('ambassadors').weeks[4];
+  const saved = { ...plan, templateVersion: 9, courts: ['Court 1', 'Court 2'] };
+  expect(effectiveWeek('ambassadors', plan, saved)).toBe(plan);
+  const revised = { ...plan, templateVersion: 9, location: 'Gym' };
+  expect(effectiveWeek('ambassadors', plan, revised)).toBe(revised);
+  const volleyball = seasonPlan('ambassadors').weeks[0];
+  expect(effectiveWeek('ambassadors', volleyball, { ...saved, date: volleyball.date })).toBe(volleyball);
 });

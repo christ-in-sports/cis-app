@@ -62,15 +62,14 @@ const rainyBasketball: readonly SessionBlock[][] = [
     bracketGame(20, 'Final', 'Winner Championship SF1', 'Winner Championship SF2')],
 ];
 
-export type AmbassadorsBasketballPlan = 'standard' | 'rainy';
-
-export function ambassadorsSession(sport: string, week: number, basketball: AmbassadorsBasketballPlan) {
-  const rainy = sport === 'Basketball' && basketball === 'rainy';
-  const twoAreas = !rainy && ['Basketball', 'Dodgeball', 'Frisbee'].includes(sport);
+export function ambassadorsSession(sport: string, week: number) {
+  const basketball = sport === 'Basketball';
+  const twoAreas = ['Dodgeball', 'Frisbee'].includes(sport);
   const venue = ['Soccer', 'Frisbee'].includes(sport) ? 'Field' : 'Court';
   return {
     courts: twoAreas ? [`${venue} 1`, `${venue} 2`] : [`${venue} 1`],
     location: ['Volleyball', 'Dodgeball'].includes(sport) ? 'CYC' : 'School',
-    blocks: (rainy ? rainyBasketball : twoAreas ? twoAreaSessions : oneAreaSessions)[week] ?? [],
+    blocks: (basketball ? rainyBasketball : twoAreas ? twoAreaSessions : oneAreaSessions)[week]
+      ?.map(block => sport === 'Volleyball' && 'teams' in block ? { ...block, minutes: 20 } : block) ?? [],
   };
 }

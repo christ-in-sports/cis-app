@@ -6,9 +6,8 @@ import { Field, FieldError, SelectInput, TextInput } from '@/components/cis/form
 import { PrimaryButton, SecondaryButton } from '@/components/cis/button';
 import { PlayoffFormatSelect } from '@/components/cis/playoff-format-select';
 import type { PlayoffFormat } from '@/lib/competition/bracket';
-import type { AmbassadorsBasketballPlan } from '@/lib/ambassadors-season';
 import { DIVISION_NAME, formatShortDate, formatClockMeridiem, plural } from '@/lib/competition/labels';
-import { isAmbassadorsBasketball, seasonPlan, sheet, activity, templateTeamCount, TEMPLATE_VERSION, type Division, type SheetData, type Slot } from '@/lib/season-template';
+import { isAmbassadorsBasketball, seasonPlan, sheet, activity, templateTeamCount, type Division, type SheetData, type Slot } from '@/lib/season-template';
 import { effectiveWeek, showFixtures, type TemplateDraw } from '@/lib/competition/template-sync';
 import { scheduleCsv } from '@/lib/season-template-export';
 import { saveWeek } from './actions';
@@ -29,7 +28,6 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
   const [formats, setFormats] = useState<Record<Division, Partial<Record<string, PlayoffFormat>>>>({
     juniors: {}, ambassadors: {},
   });
-  const [basketball, setBasketball] = useState<AmbassadorsBasketballPlan>(draws.some(d => d.rainy) ? 'rainy' : 'standard');
   const [index, setIndex] = useState(0);
   const [emptyGame, setEmptyGame] = useState(-1);
   const [options, setOptions] = useState(-1);
@@ -39,14 +37,14 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
   const [pending, start] = useTransition();
   function divisionPlan(division: Division) {
     const liveFormats = Object.fromEntries(draws.filter(d => d.division === division).map(d => [d.sport, d.format]));
-    return seasonPlan(division, { ...liveFormats, ...formats[division] }, basketball);
+    return seasonPlan(division, { ...liveFormats, ...formats[division] });
   }
   const defaults = divisionPlan(group);
   function previewWeeks(division: Division, plans: SheetData[]) {
     return plans.map((plan, i) => {
       const entry = saved.find(s => s.division === division && s.week === i + 1);
-      const legacy = entry && (entry.plan.templateVersion ?? 0) < TEMPLATE_VERSION;
-      return { plan: effectiveWeek(division, plan, entry?.plan), revision: entry?.revision ?? null, earlier: legacy ? entry.plan : null };
+      const selected = effectiveWeek(division, plan, entry?.plan);
+      return { plan: selected, revision: entry?.revision ?? null, earlier: entry && selected !== entry.plan ? entry.plan : null };
     });
   }
   const weeks = previewWeeks(group, defaults.weeks);
@@ -55,14 +53,12 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
   const { plan } = current;
   const names = new Map(teams.map(team => [team.id, team.name]));
   function drawFor(division: Division, weekPlan: SheetData) {
-    const rainy = isAmbassadorsBasketball(division, weekPlan.sport) && basketball === 'rainy';
-    return draws.find(d => d.division === division && d.sport === weekPlan.sport && d.rainy === rainy);
+    return draws.find(d => d.division === division && d.sport === weekPlan.sport);
   }
   const draw = drawFor(group, plan);
   const display = showFixtures(plan, draw, names);
   const sport = defaults.weeks[index].sport;
-  const previewingRainyBasketball = basketball === 'rainy' && isAmbassadorsBasketball(group, sport);
-  const format = defaults.playoffFormats[sport];
+  const format = isAmbassadorsBasketball(group, plan.sport) ? undefined : defaults.playoffFormats[sport];
   const remaining = defaults.unscheduled[sport]?.length ?? 0;
   const two = plan.courts.length === 2;
   const teamColors = Object.fromEntries(teams.filter(team => team.division === group)
@@ -131,14 +127,7 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
       {format && <PlayoffFormatSelect value={format} teamCount={templateTeamCount[group]} onChange={nextFormat => {
         if (go(index)) setFormats(previous => ({ ...previous, [group]: { ...previous[group], [sport]: nextFormat } }));
       }} />}
-      {isAmbassadorsBasketball(group, sport) && <Field label="Basketball schedule">
-        {props => <SelectInput {...props} value={basketball} onChange={event => {
-          if (go(index)) setBasketball(event.target.value === 'rainy' ? 'rainy' : 'standard');
-        }}>
-          <option value="standard">Standard · two courts</option>
-          <option value="rainy">Rainy-day backup · one court</option>
-        </SelectInput>}
-      </Field>}
+      {isAmbassadorsBasketball(group, plan.sport) && <p className="text-cis-sm text-cis-ink-muted">One-court bracket, including rainy days.</p>}
       {remaining > 0 && <p className="text-cis-sm text-cis-ink-muted">
         {sport} has {plural(remaining, 'game')} to schedule beyond its template Sundays.
       </p>}
@@ -149,7 +138,7 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
           setDraft({ plan: week.earlier!, revision: week.revision });
           setError(''); setMessage('');
         }}>Edit earlier saved week</button>}
-      </div> : week.revision && !previewingRainyBasketball ? <p className="text-cis-sm text-cis-ink-muted">This week shows its saved schedule.</p> : null}
+      </div> : week.revision ? <p className="text-cis-sm text-cis-ink-muted">This week shows its saved schedule.</p> : null}
       <SecondaryButton onClick={() => exportCsv(false)}>Export season CSV</SecondaryButton>
       <details>
         <summary className="cursor-pointer py-2 font-bold underline">Season at a glance</summary>
