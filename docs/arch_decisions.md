@@ -36,6 +36,13 @@ heading followed by:
 
 ## Decisions
 
+### 2026-12-28 — Answer C.I.5 questions with in-app queries
+- **Status:** Accepted
+- **Context:** The guide needs to answer CIS questions without per-question model charges and protect kid and servant records.
+- **Decision:** Match supported question patterns on the server and construct answers from existing app instructions, the Sports loader, or narrowly scoped reads under the viewer’s Supabase session. Check roles before each lookup and let RLS continue to enforce record access. Keep questions and answers in the open guide’s client state.
+- **Consequences / tradeoffs:** C.I.5 requires no API key or external model. Questions outside the supported patterns receive a CIS help response. Sports and registration questions cover the current season.
+- **Reference:** `project_spec.md` §2.2.
+
 ### 2026-12-10 — Keep servant attendance separate from kid attendance
 - **Status:** Accepted
 - **Context:** Servants have season commitment registrations rather than kid registrations or team assignments. Their excuses should remain Director-only.

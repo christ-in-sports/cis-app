@@ -15,6 +15,7 @@ import { redirect } from 'next/navigation';
 
 import { BoardHeader, BoardShell } from '@/components/cis/board-shell';
 import { secondaryButtonClasses } from '@/components/cis/button';
+import { Ci5 } from '@/components/cis/ci5';
 import { Sheet, SheetHeading } from '@/components/cis/sheet';
 import { RegistrationColumn } from '@/components/cis/registration-frame';
 import { SignOutButton } from '@/components/cis/sign-out-button';
@@ -51,17 +52,21 @@ export default async function ServantRegistrationPage() {
             )}
           </Sheet>
         </RegistrationColumn>
+        {context.hasRole && <Ci5 />}
       </BoardShell>
     );
   }
 
   return (
-    <ServantClient
-      season={context.season}
-      email={context.email}
-      hasRole={context.hasRole}
-      registration={context.registration}
-      prefilled={context.prefilled}
-    />
+    <>
+      <ServantClient
+        season={context.season}
+        email={context.email}
+        hasRole={context.hasRole}
+        registration={context.registration}
+        prefilled={context.prefilled}
+      />
+      {context.hasRole && <Ci5 />}
+    </>
   );
 }

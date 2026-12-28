@@ -12,6 +12,7 @@
 import { redirect } from 'next/navigation';
 
 import { AppNav } from '@/components/cis/app-nav';
+import { Ci5 } from '@/components/cis/ci5';
 import { getMyRoles } from '@/lib/auth/roles';
 import { SERVANT_REGISTRATION_PATH } from '@/lib/auth/servant-gate';
 
@@ -24,5 +25,10 @@ export async function ViewerAppNav() {
   // This runs where the roles are already read, so it adds no query.
   if (roles.size === 0) redirect(SERVANT_REGISTRATION_PATH);
 
-  return <AppNav roles={[...roles]} />;
+  return (
+    <>
+      <AppNav roles={[...roles]} />
+      <Ci5 key={userId} />
+    </>
+  );
 }

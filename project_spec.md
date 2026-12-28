@@ -173,6 +173,8 @@ Full spec: `DESIGN_SYSTEM.md` (companion to this file). Key rules that affect ho
 | Hosting | **Vercel** | Preview deploy per PR, auto-deploy `main` to prod |
 | CI/CD | **GitHub Actions + Vercel** | Lint, type-check, test, build gate before merge |
 
+**C.I.5 app guide.** The signed-in shell provides a floating guide for users with an assigned role. The server matches supported questions to app instructions or read-only current-season sports, kid roster and attendance, and servant registration lookups. It verifies roles on each question and queries Supabase with the viewer’s session under RLS. Coach roster searches require a current team link, parent searches require a linked kid, and servant registration lookups require Director. The guide formats answers in the app and has no model API or saved conversation history.
+
 #### 2.2.1 State Management Approach
 
 Most state in this app is **server state** — rosters, standings, attendance, calendar events — and belongs in TanStack Query, not component state. Genuine client-only state (modal open/closed, form inputs before submit) should use plain `useState`. Shareable/filterable UI state (e.g. selected division or team filter) should live in the **URL search params**, not a global store — it's bookmarkable and shareable for free.
