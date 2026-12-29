@@ -83,6 +83,9 @@ The app supports **7 roles**. A person may hold more than one role simultaneousl
 | Update equipment list | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ |
 | Submit own servant registration | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ |
 | View all servant registrations | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| View own current servant profile | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ |
+| View and export all serving roles and divisions | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Assign current servant divisions | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Manage user roles | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 
 A servant registration (the season commitment form, which replaced the Google Form) is submitted by a servant: someone holding Director, Admin, Program Team, Coach or Prayer Team, or someone with no role yet. A Parent or Kid account is not a servant and cannot open, submit or read it (ENG-26); a Coach who is also a Parent can. A servant reads only their own; only Director reads all, because it holds DOB, home address and emergency contacts. Sub-teams on it are a preference and never grant a role.
@@ -285,6 +288,14 @@ Each scheduled session opens with 5 minutes of prayer and 10 minutes of warmup. 
 For the current season, generating round-robin fixtures for six Juniors or grouped fixtures for eight Ambassadors schedules matching games from the 2027 templates. The eight-team Ambassadors Basketball knockout bracket also schedules from its template. Grouped Ambassadors Basketball fixtures use the normal two-court template, and knockout fixtures use the one-court rainy-day bracket. Each division has its own courts. Both template and manual scheduling respect reservations within the division. Template scheduling also respects block dates, saved weeks and playoff dependencies. Staff can retry with Schedule from template or place remaining games manually. Templates display team names from the draw and update as playoff participants become known. Resetting a sport block restores placeholders. Resetting a week restores the default rows and hides names for that draw when saved. Template edits do not change results or move already scheduled games. Shared edits are saved per division and week in season_templates with revision checks. Updating the template version displays the new default schedule and keeps earlier saved plans available for viewing or editing. A blank week is allowed. Times must be ordered and a team cannot appear twice in one slot or play more than two consecutive slots across courts. Sitting out a slot or a group activity resets the count.
 
 Live league-to-knockout blocks offer traditional playoffs, matching-group placement games, or separate top and bottom brackets. The top four play in the top bracket, and the remaining two to four teams compete for the lower places. Six-team grouped blocks in both divisions default to the two-Sunday rotation and placement games. After the last league results are entered, staff generate the playoffs and run scheduling again on the same second-Sunday window.
+
+### Exports and servant profiles
+
+More → Exports collects the existing roster, attendance and schedule exports. Each option keeps the source screen's role restrictions and file format. Print-ready attendance QR cards continue to use their attendance-day print view.
+
+Servant profiles show the current season's actual serving roles and assigned division. The profile reads role grants from `user_roles` and the division from `servant_season_assignments`, keyed by season and account. Only a Director assigns Juniors or Ambassadors. No assignment is shown as Unassigned. Servants can read their own current-season profile. Registration responses continue to record preferences.
+
+The Director's servant-role CSV matches any selected serving role and lists all of the person's serving roles in one row. It sorts by role list, then Juniors, Ambassadors and Unassigned, then name. With no selection it includes everyone who holds a serving role.
 
 ### Servant attendance
 

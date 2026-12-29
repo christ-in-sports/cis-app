@@ -1,0 +1,102 @@
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+import Papa from 'papaparse';
+import { Client } from 'pg';
+
+const DB_URL = process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const AUTH_URL = process.env.SUPABASE_AUTH_URL ?? 'http://127.0.0.1:54321';
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ??
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU';
+const PASSWORD = 'localdevpassword123';
+
+test('Director assigns a season division and exports a multirole servant once', async ({ page }) => {
+  for (const url of [DB_URL, AUTH_URL]) {
+    if (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname)) {
+      throw new Error('Export tests require a local stack.');
+    }
+  }
+  const client = new Client({ connectionString: DB_URL });
+  await client.connect();
+  const ids: string[] = [];
+  let seasonId: string | undefined;
+  async function createAccount(name: string, roles: string[]) {
+    const email = `exports-${randomUUID()}@local.test`;
+    const response = await fetch(`${AUTH_URL}/auth/v1/admin/users`, {
+      method: 'POST',
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: PASSWORD, email_confirm: true }),
+    });
+    expect(response.ok).toBe(true);
+    const { id } = await response.json();
+    ids.push(id);
+    await client.query('update profiles set display_name=$1 where id=$2', [name, id]);
+    await client.query('insert into user_roles(user_id, role) select $1, unnest($2::app_role[])', [id, roles]);
+    return email;
+  }
+  async function signIn(email: string) {
+    await page.goto('/login');
+    await page.getByPlaceholder('you@example.com').fill(email);
+    await page.getByPlaceholder('Your password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await page.waitForURL(url => !url.pathname.startsWith('/login'));
+  }
+
+  try {
+    const inserted = await client.query("insert into seasons (name, is_current) select 'Exports test season', true where not exists (select 1 from seasons where is_current) returning id");
+    seasonId = inserted.rows[0]?.id;
+    const director = await createAccount('Export director', ['director']);
+    const servant = await createAccount('Export multirole servant', ['coach', 'program']);
+    await signIn(director);
+    await page.goto('/more');
+    await page.getByRole('link', { name: 'Servant profiles' }).click();
+    const division = page.getByLabel('Division for Export multirole servant');
+    await division.selectOption('juniors');
+    await expect(division).toHaveValue('juniors');
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await division.selectOption('ambassadors');
+    await expect(division).toHaveValue('ambassadors');
+
+    await page.getByRole('link', { name: 'Exports', exact: true }).click();
+    await page.getByRole('link', { name: 'Servant roles and divisions' }).click();
+    const filters = page.getByRole('group', { name: 'Filter by serving role' });
+    await expect(filters.getByRole('checkbox', { name: 'Coach', exact: true })).toBeEnabled();
+    await filters.getByText('Coach', { exact: true }).click();
+    await filters.getByText('Program Team', { exact: true }).click();
+    await expect(filters.getByRole('checkbox', { name: 'Coach', exact: true })).toBeChecked();
+    await expect(filters.getByRole('checkbox', { name: 'Program Team', exact: true })).toBeChecked();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download CSV' }).click();
+    const { data } = Papa.parse<Record<string, string>>(await readFile(await (await download).path(), 'utf8'), { header: true });
+    expect(data.filter(row => row.Email === servant)).toEqual([expect.objectContaining({
+      Name: 'Export multirole servant', Roles: 'Coach, Program Team', Division: 'Ambassadors',
+    })]);
+
+    for (const [name, button] of [
+      ['Kids registration data', 'Download CSV'],
+      ['Servant registrations', 'Export CSV'],
+      ['Kids attendance summary', 'Export CSV'],
+      ['Kids attendance awards', 'Export CSV'],
+      ['Season and weekly schedules', 'Export season CSV'],
+    ]) {
+      await page.getByRole('link', { name, exact: true }).click();
+      await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: button, exact: true })).toBeVisible();
+    }
+
+    await page.context().clearCookies();
+    await signIn(servant);
+    await page.goto('/more/servant-profiles');
+    await expect(page.getByRole('heading', { name: 'My serving profile' })).toBeVisible();
+    await expect(page.getByText('Ambassadors', { exact: true })).toBeVisible();
+    await page.goto('/more/exports?kind=roles');
+    await expect(page.getByRole('link', { name: 'Kids registration data' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Kids attendance summary' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Servant roles and divisions' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Download CSV' })).toHaveCount(0);
+  } finally {
+    await client.query('delete from auth.users where id=any($1)', [ids]);
+    if (seasonId) await client.query('delete from seasons where id=$1', [seasonId]);
+    await client.end();
+  }
+});

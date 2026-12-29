@@ -22,7 +22,7 @@ const CHOICES = [
  * Export the selected divisions from the full season roster, independent of
  * table filters. Columns: `roster-csv.ts`.
  */
-export function RosterExport({ rows, isAdmin }: { rows: readonly RosterEntry[]; isAdmin: boolean }) {
+export function RosterExport({ rows, isAdmin, inline = false }: { inline?: boolean; rows: readonly RosterEntry[]; isAdmin: boolean }) {
   const [open, setOpen] = useState(false);
   const [division, setDivision] = useState<ExportDivision>('both');
   const selected = rows
@@ -47,6 +47,24 @@ export function RosterExport({ rows, isAdmin }: { rows: readonly RosterEntry[]; 
     setOpen(false);
   }
 
+  const options = <>
+    <ChoiceGroup
+      name="export-division"
+      legend="Which divisions?"
+      choices={CHOICES}
+      value={division}
+      onChange={setDivision}
+    />
+    <p className="m-0 text-cis-sm text-cis-ink-muted" role="status">
+      {selected.length} {selected.length === 1 ? 'CISer' : 'CISers'} to export.
+      {' '}Sorted by division (Juniors first), grade, then first and last name.
+    </p>
+  </>;
+  if (inline) return <>
+    {options}
+    <PrimaryButton onClick={download} disabled={selected.length === 0}>Download CSV</PrimaryButton>
+  </>;
+
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
@@ -61,17 +79,7 @@ export function RosterExport({ rows, isAdmin }: { rows: readonly RosterEntry[]; 
           <Dialog.Description className="m-0 text-cis-base">
             Export all registered CISers in the selected divisions. Page filters do not apply.
           </Dialog.Description>
-          <ChoiceGroup
-            name="export-division"
-            legend="Which divisions?"
-            choices={CHOICES}
-            value={division}
-            onChange={setDivision}
-          />
-          <p className="m-0 text-cis-sm text-cis-ink-muted" role="status">
-            {selected.length} {selected.length === 1 ? 'CISer' : 'CISers'} to export.
-            {' '}Sorted by division (Juniors first), grade, then first and last name.
-          </p>
+          {options}
           <div className="flex flex-col gap-cis-2 sm:flex-row">
             <PrimaryButton block onClick={download} disabled={selected.length === 0}>
               Download CSV
