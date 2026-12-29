@@ -68,7 +68,14 @@ test('Director assigns a division and exports only currently serving servants', 
     await expect(division).toHaveValue('ambassadors');
 
     await page.getByRole('link', { name: 'Exports', exact: true }).click();
-    await page.getByRole('link', { name: 'Servant roles and divisions' }).click();
+    const exports = page.getByRole('combobox', { name: 'Export type' });
+    await expect(exports.locator('optgroup')).toHaveCount(3);
+    expect(await exports.locator('optgroup').evaluateAll(groups => groups.map(group => group.getAttribute('label'))))
+      .toEqual(['Kids', 'Servants', 'Schedules']);
+    await expect(exports.locator('optgroup[label="Kids"] option')).toHaveText([
+      'Kids registration data', 'Kids attendance summary', 'Kids attendance awards', 'Attendance QR cards',
+    ]);
+    await exports.selectOption({ label: 'Servant roles and divisions' });
     const filters = page.getByRole('group', { name: 'Filter by serving role' });
     await expect(filters.getByRole('checkbox', { name: 'Coach', exact: true })).toBeEnabled();
     await filters.getByText('Coach', { exact: true }).click();
@@ -91,7 +98,7 @@ test('Director assigns a division and exports only currently serving servants', 
       ['Kids attendance awards', 'Export CSV'],
       ['Season and weekly schedules', 'Export season CSV'],
     ]) {
-      await page.getByRole('link', { name, exact: true }).click();
+      await exports.selectOption({ label: name });
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: button, exact: true })).toBeVisible();
     }
@@ -102,9 +109,9 @@ test('Director assigns a division and exports only currently serving servants', 
     await expect(page.getByRole('heading', { name: 'My serving profile' })).toBeVisible();
     await expect(page.getByText('Ambassadors', { exact: true })).toBeVisible();
     await page.goto('/more/exports?kind=roles');
-    await expect(page.getByRole('link', { name: 'Kids registration data' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Kids attendance summary' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Servant roles and divisions' })).toHaveCount(0);
+    await expect(exports.locator('option[value="kids"]')).toHaveText('Kids registration data');
+    await expect(exports.locator('option[value="attendance"]')).toHaveText('Kids attendance summary');
+    await expect(exports.locator('optgroup[label="Servants"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Download CSV' })).toHaveCount(0);
   } finally {
     await client.query('delete from auth.users where id=any($1)', [ids]);
