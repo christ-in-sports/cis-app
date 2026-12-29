@@ -22,7 +22,7 @@ const CHOICES = [
  * Export the selected divisions from the full season roster, independent of
  * table filters. Columns: `roster-csv.ts`.
  */
-export function RosterExport({ rows, isAdmin, inline = false }: { inline?: boolean; rows: readonly RosterEntry[]; isAdmin: boolean }) {
+export function RosterExport({ rows, isDirector, inline = false }: { inline?: boolean; rows: readonly RosterEntry[]; isDirector: boolean }) {
   const [open, setOpen] = useState(false);
   const [division, setDivision] = useState<ExportDivision>('both');
   const selected = rows
@@ -35,7 +35,7 @@ export function RosterExport({ rows, isAdmin, inline = false }: { inline?: boole
     );
 
   function download() {
-    const csv = Papa.unparse(rosterCsvTable(selected, { includePayments: isAdmin }), {
+    const csv = Papa.unparse(rosterCsvTable(selected, { forDirector: isDirector }), {
       escapeFormulae: true,
     });
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));

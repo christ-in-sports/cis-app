@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  *
- * The two Server Actions behind "Attach to parent": that only a signed-in Admin
+ * The two Server Actions behind "Attach to parent": that only a signed-in Director
  * gets anywhere, that the parent is found by email among accounts holding Parent
  * (and only those), and that the kid is only ever given to a parent while they
  * have none. The database side (who may write `kids.parent_user_id`) is
@@ -9,11 +9,11 @@
  */
 import { revalidatePath } from 'next/cache';
 
-import { checkAdmin } from '@/lib/auth/admin';
+import { checkDirector } from '@/lib/auth/director';
 
 import { attachKidToParent, findParentByEmail } from './actions';
 
-jest.mock('@/lib/auth/admin', () => ({ checkAdmin: jest.fn() }));
+jest.mock('@/lib/auth/director', () => ({ checkDirector: jest.fn() }));
 jest.mock('next/cache', () => ({ revalidatePath: jest.fn() }));
 
 const KID = 'b885f8bc-347d-4a99-82ea-d36bb1b35554';
@@ -41,14 +41,14 @@ interface Fixture {
   updateError?: { code: string } | null;
 }
 
-function signInAs(user: { userId: string | null; isAdmin: boolean }, fx: Fixture = {}) {
+function signInAs(user: { userId: string | null; isDirector: boolean }, fx: Fixture = {}) {
   const profiles = builder({ data: fx.profile ?? null, error: null });
   const roles = builder({ data: fx.role ?? null, error: null });
   const kids = builder({ data: fx.updated ?? [], error: fx.updateError ?? null });
   const rpc = jest.fn().mockResolvedValue({ data: fx.profile ? [{ ...fx.profile, is_parent: fx.role?.role === 'parent' }] : [], error: null });
   const from = jest.fn((table: string) => ({ profiles: profiles.b, user_roles: roles.b, kids: kids.b })[table]);
-  jest.mocked(checkAdmin).mockResolvedValue({ ...user, supabase: { from, rpc } } as unknown as Awaited<
-    ReturnType<typeof checkAdmin>
+  jest.mocked(checkDirector).mockResolvedValue({ ...user, supabase: { from, rpc } } as unknown as Awaited<
+    ReturnType<typeof checkDirector>
   >);
   return { from, rpc, profiles, roles, kids };
 }
@@ -65,7 +65,7 @@ describe.each([
   ['attachKidToParent', () => attachKidToParent({ kidId: KID, email: 'mariam@example.com' })],
 ])('%s -- who may call it', (_name, call) => {
   it('refuses someone who is signed out, without touching the database', async () => {
-    const { from } = signInAs({ userId: null, isAdmin: false });
+    const { from } = signInAs({ userId: null, isDirector: false });
 
     const result = await call();
 
@@ -75,19 +75,19 @@ describe.each([
   });
 
   it.each(['coach', 'program', 'parent', 'prayer'])('refuses a signed-in %s, without touching the database', async () => {
-    const { from } = signInAs({ userId: 'someone', isAdmin: false });
+    const { from } = signInAs({ userId: 'someone', isDirector: false });
 
     const result = await call();
 
     expect(result.ok).toBe(false);
-    expect(result.error).toMatch(/Admins only/i);
+    expect(result.error).toMatch(/Directors only/i);
     expect(from).not.toHaveBeenCalled();
   });
 });
 
 describe('findParentByEmail', () => {
   it('finds a Parent by email, ignoring case and spaces', async () => {
-    const { rpc } = signInAs({ userId: 'admin', isAdmin: true }, { profile: parentProfile, role: { role: 'parent' } });
+    const { rpc } = signInAs({ userId: 'admin', isDirector: true }, { profile: parentProfile, role: { role: 'parent' } });
 
     const result = await findParentByEmail('  Mariam@Example.COM ');
 
@@ -96,7 +96,7 @@ describe('findParentByEmail', () => {
   });
 
   it('falls back to the email when the account has no name', async () => {
-    signInAs({ userId: 'admin', isAdmin: true }, { profile: { ...parentProfile, display_name: null }, role: { role: 'parent' } });
+    signInAs({ userId: 'admin', isDirector: true }, { profile: { ...parentProfile, display_name: null }, role: { role: 'parent' } });
 
     const result = await findParentByEmail('mariam@example.com');
 
@@ -104,7 +104,7 @@ describe('findParentByEmail', () => {
   });
 
   it('says so when no account has that email', async () => {
-    signInAs({ userId: 'admin', isAdmin: true }, { profile: null });
+    signInAs({ userId: 'admin', isDirector: true }, { profile: null });
 
     const result = await findParentByEmail('nobody@example.com');
 
@@ -113,7 +113,7 @@ describe('findParentByEmail', () => {
   });
 
   it('refuses an account that does not hold Parent, so a servant is never matched', async () => {
-    const { rpc } = signInAs({ userId: 'admin', isAdmin: true }, { profile: parentProfile, role: null });
+    const { rpc } = signInAs({ userId: 'admin', isDirector: true }, { profile: parentProfile, role: null });
 
     const result = await findParentByEmail('mariam@example.com');
 
@@ -123,7 +123,7 @@ describe('findParentByEmail', () => {
   });
 
   it('refuses something that is not an email, without a lookup', async () => {
-    const { from } = signInAs({ userId: 'admin', isAdmin: true });
+    const { from } = signInAs({ userId: 'admin', isDirector: true });
 
     const result = await findParentByEmail('mariam');
 
@@ -135,7 +135,7 @@ describe('findParentByEmail', () => {
 describe('attachKidToParent', () => {
   it('gives the kid to the parent, only while the kid has none', async () => {
     const { kids } = signInAs(
-      { userId: 'admin', isAdmin: true },
+      { userId: 'admin', isDirector: true },
       { profile: parentProfile, role: { role: 'parent' }, updated: [{ id: KID }] },
     );
 
@@ -149,7 +149,7 @@ describe('attachKidToParent', () => {
   });
 
   it('does not move a kid who already has a parent', async () => {
-    signInAs({ userId: 'admin', isAdmin: true }, { profile: parentProfile, role: { role: 'parent' }, updated: [] });
+    signInAs({ userId: 'admin', isDirector: true }, { profile: parentProfile, role: { role: 'parent' }, updated: [] });
 
     const result = await attachKidToParent({ kidId: KID, email: 'mariam@example.com' });
 
@@ -159,7 +159,7 @@ describe('attachKidToParent', () => {
   });
 
   it('writes nothing when the email is not a Parent', async () => {
-    const { kids } = signInAs({ userId: 'admin', isAdmin: true }, { profile: parentProfile, role: null });
+    const { kids } = signInAs({ userId: 'admin', isDirector: true }, { profile: parentProfile, role: null });
 
     const result = await attachKidToParent({ kidId: KID, email: 'mariam@example.com' });
 
@@ -168,7 +168,7 @@ describe('attachKidToParent', () => {
   });
 
   it('refuses a kid id that is not an id, without a lookup', async () => {
-    const { from } = signInAs({ userId: 'admin', isAdmin: true });
+    const { from } = signInAs({ userId: 'admin', isDirector: true });
 
     const result = await attachKidToParent({ kidId: 'nope', email: 'mariam@example.com' });
 
@@ -178,7 +178,7 @@ describe('attachKidToParent', () => {
 
   it('logs only the error code, because a message can name a kid', async () => {
     signInAs(
-      { userId: 'admin', isAdmin: true },
+      { userId: 'admin', isDirector: true },
       { profile: parentProfile, role: { role: 'parent' }, updateError: { code: 'XX000' } },
     );
 

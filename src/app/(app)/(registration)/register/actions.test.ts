@@ -168,7 +168,7 @@ describe('registerKid -- photo errors from the database', () => {
 
     expect(result.ok).toBe(false);
     expect(result.error).toMatch(/already on file/i);
-    expect(result.error).toMatch(/Ask an Admin/i);
+    expect(result.error).toMatch(/Ask a Director/i);
     expect(result.fieldErrors).toBeUndefined();
   });
 

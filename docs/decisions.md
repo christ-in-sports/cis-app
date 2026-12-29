@@ -200,3 +200,10 @@ issue holds the detail; this file is the index of "what's now different from the
 ### 2026-10-21 — QR cards for attendance check-in
 - **Decision:** Per the feature request, give every kid on an attendance roster a reusable QR card. Offer individual and bulk printer-friendly cards from that day’s roster. An authorized volunteer selects the attendance day and scans cards to automatically mark kids present. Keep manual attendance as a fallback.
 - **Behavior:** Scans keep existing present/late marks; absent, excused and unmarked records become present. Locked/archived days cannot be scanned. Cards contain a random identifier only; printed cards display the kid’s name and division. Coaches remain limited to assigned teams, and Program’s read/setup role does not gain attendance-marking permission.
+
+
+### 2026-12-29 — Roster management is Director-only
+- **Decision:** Per the Director's request, Admin keeps viewing the CISers roster and each kid's details, like Program Team's "view full roster", but loses roster management. Only the Director may see or record payments, see or record consent, add, edit or remove kids and registrations, upload or replace a kid's photo, attach a kid to a parent account, and import the roster from CSV. The CISers CSV leaves out the consent date and payment columns for anyone but the Director. Everything else Admin does (attendance, teams, sports, calendar) is unchanged.
+- **Reason:** Payments and consent are sensitive, and the Director wants one person accountable for them and for the roster's contents. This supersedes the Admin ✓ on "Update full roster", "Register kids", "Upload or replace kid photo" and "Process payments" in the original matrix, and the 2026-10-20 note that Admin retains full roster edits.
+- **Reference:** `project_spec.md` §1.5, §2.3, §2.4; technical decision in `docs/arch_decisions.md` (2026-12-29).
+

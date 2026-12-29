@@ -129,7 +129,7 @@ test('someone who is not an Admin is sent away from the page', async ({ page }) 
 });
 
 
-test('an operational Admin has roster access and their own form, but cannot see other servants', async ({ page }) => {
+test('an operational Admin views the roster and their own form, but cannot import or see other servants', async ({ page }) => {
   await ensureUser(COACH, ['admin']);
   await signIn(page, COACH);
   await page.goto('/more');
@@ -138,7 +138,11 @@ test('an operational Admin has roster access and their own form, but cannot see 
   await expect(page.getByRole('link', { name: 'Roles', exact: true })).toHaveCount(0);
   await page.goto('/registrations');
   const nav = page.getByRole('navigation', { name: 'Registration' });
-  await expect(nav.getByRole('link', { name: 'Import', exact: true })).toBeVisible();
+  // Admin sees the roster, but roster management is Director-only
+  // (docs/decisions.md, 2026-12-29): no Import tab and no Add button.
+  await expect(page.getByRole('heading', { name: 'CISers', level: 1 })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Import', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Servants', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Roles', exact: true })).toHaveCount(0);
   await page.goto('/servants');

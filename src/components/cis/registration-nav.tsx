@@ -5,8 +5,8 @@
  * like Sports' (`SectionTabs`). The app's bottom bar keeps More lit here, since
  * these screens are reached from More.
  *
- * Parents register their kids. Director and Admin can use the roster and import;
- * only Director can view servant registrations or assign roles.
+ * Parents register their kids. Director and Admin can view the roster; only
+ * Director can import, view servant registrations or assign roles.
  */
 
 import type { SectionNavItem } from '@/components/cis/section-nav';
@@ -20,15 +20,15 @@ const ROLES: SectionNavItem = { href: '/admin/roles', label: 'Roles' };
 
 export interface RegistrationNavRoles {
   isParent: boolean;
-  /** Holds Admin: roster and CSV import only. */
+  /** Holds Admin: views the roster only. */
   isAdmin: boolean;
   /** Holds Director: includes servant oversight and role assignment. */
   isDirector?: boolean;
 }
 
 /**
- * An Admin sees the roster and the import; a Parent who is also an Admin sees
- * both sets, so the two are merged in a fixed order rather than one replacing
+ * An Admin sees the roster only; a Parent who is also an Admin sees both
+ * sets, so the two are merged in a fixed order rather than one replacing
  * the other.
  */
 export function registrationNavItems({
@@ -40,7 +40,7 @@ export function registrationNavItems({
     ...(isParent ? [REGISTER] : []),
     ...((isDirector || isAdmin) ? [ROSTER] : []),
     ...(isDirector ? [SERVANTS] : []),
-    ...((isDirector || isAdmin) ? [IMPORT] : []),
+    ...(isDirector ? [IMPORT] : []),
     ...(isDirector ? [ROLES] : []),
   ];
 }

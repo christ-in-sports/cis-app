@@ -4,7 +4,7 @@
  *
  * This writes nothing to `kids` or `registrations`. It produces an
  * `import_batches` row plus one `import_rows` row per line in the file, which
- * the Admin reviews before calling the commit action. ENG-5 is explicit that
+ * the Director reviews before calling the commit action. ENG-5 is explicit that
  * nothing imports silently on upload.
  *
  * A route handler rather than a Server Action, which `project_spec.md` §2.5
@@ -26,7 +26,7 @@
 import { NextResponse } from 'next/server';
 import Papa from 'papaparse';
 
-import { checkAdmin } from '@/lib/auth/admin';
+import { checkDirector } from '@/lib/auth/director';
 import { mapHeaders, FIELD_LABEL } from '@/lib/import/csv/columns';
 import { parseRows } from '@/lib/import/csv/rows';
 import { resolveImportRows, countRows, type KidIdentity } from '@/lib/import/batch';
@@ -38,14 +38,14 @@ const MAX_ROWS = 2000;
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  const { supabase, userId, isAdmin } = await checkAdmin();
+  const { supabase, userId, isDirector } = await checkDirector();
 
   if (userId === null) {
     return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
   }
-  if (!isAdmin) {
+  if (!isDirector) {
     return NextResponse.json(
-      { error: 'CSV import is available to Directors and Admins only.' },
+      { error: 'CSV import is available to Directors only.' },
       { status: 403 },
     );
   }

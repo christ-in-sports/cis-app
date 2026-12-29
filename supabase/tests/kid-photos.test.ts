@@ -358,7 +358,8 @@ describe('kid photos -- who can upload', () => {
       )
     );
 
-  it.each(['director', 'admin', 'parent'] as Actor[])('lets %s upload under a random name', async (actor) => {
+  // Uploading is part of editing a kid: Director-only among staff (docs/decisions.md, 2026-12-29).
+  it.each(['director', 'parent'] as Actor[])('lets %s upload under a random name', async (actor) => {
     await withTx(pool, async (client) => {
       const f = await seed(client);
       await expect(insertAs(client, f.actors[actor], newName())).resolves.toBeDefined();
@@ -366,7 +367,7 @@ describe('kid photos -- who can upload', () => {
     });
   });
 
-  it.each(['program', 'coach', 'prayer', 'none'] as Actor[])('refuses %s', async (actor) => {
+  it.each(['admin', 'program', 'coach', 'prayer', 'none'] as Actor[])('refuses %s', async (actor) => {
     await withTx(pool, async (client) => {
       const f = await seed(client);
       const err = await pgError(client, () => insertAs(client, f.actors[actor], newName()));
@@ -437,11 +438,11 @@ describe('kid photos -- a photo can be replaced but never removed', () => {
     });
   });
 
-  it('lets an Admin delete an unreferenced object someone else uploaded', async () => {
+  it('lets a Director delete an unreferenced object someone else uploaded', async () => {
     await withTx(pool, async (client) => {
       const f = await seed(client);
       const name = await putObject(client, newName(), f.actors.parent);
-      expect(await deleteAs(client, f.actors.admin, name)).toBe(1);
+      expect(await deleteAs(client, f.actors.director, name)).toBe(1);
     });
   });
 
@@ -458,12 +459,12 @@ describe('kid photos -- a photo can be replaced but never removed', () => {
     });
   });
 
-  it('refuses people who neither uploaded the object nor are Admin', async () => {
+  it('refuses people who neither uploaded the object nor are Director', async () => {
     await withTx(pool, async (client) => {
       const f = await seed(client);
       const name = await putObject(client, newName(), f.actors.parent);
 
-      for (const id of [f.otherParentId, f.actors.coach, f.actors.program, f.actors.prayer]) {
+      for (const id of [f.otherParentId, f.actors.admin, f.actors.coach, f.actors.program, f.actors.prayer]) {
         expect(await deleteAs(client, id, name)).toBe(0);
       }
     });
@@ -511,19 +512,19 @@ describe('set_kid_photo -- authorisation', () => {
     });
   });
 
-  it('lets an Admin attach a photo to any kid', async () => {
+  it('lets a Director attach a photo to any kid', async () => {
     await withTx(pool, async (client) => {
       const f = await seed(client);
-      const name = await putObject(client, newName(), f.actors.admin);
+      const name = await putObject(client, newName(), f.actors.director);
 
-      await setPhoto(client, f.actors.admin, f.kidId, name);
+      await setPhoto(client, f.actors.director, f.kidId, name);
 
       const r = await client.query('select photo_path from kids where id = $1', [f.kidId]);
       expect(r.rows[0].photo_path).toBe(name);
     });
   });
 
-  it.each(['program', 'coach', 'prayer', 'none'] as Actor[])('refuses %s', async (actor) => {
+  it.each(['admin', 'program', 'coach', 'prayer', 'none'] as Actor[])('refuses %s', async (actor) => {
     await withTx(pool, async (client) => {
       const f = await seed(client);
       const name = await putObject(client, newName(), f.actors[actor]);
@@ -602,12 +603,12 @@ describe('set_kid_photo -- validating the upload', () => {
     });
   });
 
-  it('refuses an Admin attaching an upload that is not theirs', async () => {
+  it('refuses a Director attaching an upload that is not theirs', async () => {
     await withTx(pool, async (client) => {
       const f = await seed(client);
       const parents = await putObject(client, newName(), f.actors.parent);
 
-      const err = await pgError(client, () => setPhoto(client, f.actors.admin, f.kidId, parents));
+      const err = await pgError(client, () => setPhoto(client, f.actors.director, f.kidId, parents));
       expect(err.code).toBe('02000');
     });
   });

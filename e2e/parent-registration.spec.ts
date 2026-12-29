@@ -92,7 +92,7 @@ async function ensureUser(email: string, role: string | null): Promise<void> {
 
 /**
  * Leaves the parent with exactly one kid they can see: Mina, as a CSV import
- * would have left her but with an Admin having attached her to this parent (the
+ * would have left her but with a Director having attached her to this parent (the
  * app never links by email, ENG-29), and a registration with no consent.
  *
  * Also leaves Nour, an imported kid with this parent's email as guardian but no
@@ -296,7 +296,7 @@ test('a kid already on file with no parent is not registered a second time', asy
   await page.getByRole('button', { name: 'Register', exact: true }).click();
 
   await expect(page.getByText(/already on file/)).toBeVisible();
-  await expect(page.getByText(/Ask an Admin to attach them/)).toBeVisible();
+  await expect(page.getByText(/Ask a Director to attach them/)).toBeVisible();
 
   // Still one Nour, still with no parent: nothing was created and nothing adopted.
   const rows = await withDb((client) =>

@@ -1,7 +1,7 @@
 /**
  * "Text parent": opens the servant's Messages app with the payment reminder
  * (`payment-reminder.ts`) addressed to the kid's guardian. Shown to a Director
- * or Admin only, like payments.
+ * only, like payments.
  *
  * An `<a>`, not a `<button>`, because it navigates; it is slate like every other
  * action. With no usable guardian phone it says so instead of offering a link

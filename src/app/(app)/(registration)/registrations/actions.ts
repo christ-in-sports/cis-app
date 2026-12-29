@@ -1,7 +1,7 @@
 'use server';
 
 /**
- * The Admin's roster chores: recording that consent forms arrived, recording
+ * The Director's roster chores: recording that consent forms arrived, recording
  * payments (ENG-9), and attaching a CSV-imported kid to a parent account
  * (ENG-30), against registrations that already exist.
  *
@@ -13,7 +13,7 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { checkAdmin } from '@/lib/auth/admin';
+import { checkDirector } from '@/lib/auth/director';
 import { recordPaymentSchema, type PaymentMethod } from '@/lib/registration/payment';
 import { attachParentSchema, findParentSchema } from '@/lib/validation/attach-parent';
 
@@ -38,13 +38,13 @@ export async function setRegistrationsConsent(
   registrationIds: string[],
   received: boolean,
 ): Promise<ConsentResult> {
-  const { supabase, userId, isAdmin } = await checkAdmin();
+  const { supabase, userId, isDirector } = await checkDirector();
 
   if (userId === null) {
     return { ok: false, error: 'You are no longer signed in.' };
   }
-  if (!isAdmin) {
-    return { ok: false, error: 'Recording consent is available to Directors and Admins only.' };
+  if (!isDirector) {
+    return { ok: false, error: 'Recording consent is available to Directors only.' };
   }
   if (registrationIds.length === 0) {
     return { ok: false, error: 'Select at least one kid first.' };
@@ -57,7 +57,7 @@ export async function setRegistrationsConsent(
 
   if (error) {
     if (error.code === FORBIDDEN) {
-      return { ok: false, error: 'Recording consent is available to Directors and Admins only.' };
+      return { ok: false, error: 'Recording consent is available to Directors only.' };
     }
     if (error.code === NOT_FOUND) {
       return {
@@ -116,13 +116,13 @@ export async function recordPayments(
   registrationIds: string[],
   input: { amount: string; method: string },
 ): Promise<RecordPaymentsResult> {
-  const { supabase, userId, isAdmin } = await checkAdmin();
+  const { supabase, userId, isDirector } = await checkDirector();
 
   if (userId === null) {
     return { ok: false, error: 'You are no longer signed in.' };
   }
-  if (!isAdmin) {
-    return { ok: false, error: 'Recording payments is available to Directors and Admins only.' };
+  if (!isDirector) {
+    return { ok: false, error: 'Recording payments is available to Directors only.' };
   }
   if (registrationIds.length === 0) {
     return { ok: false, error: 'Select at least one kid first.' };
@@ -148,7 +148,7 @@ export async function recordPayments(
 
   if (error) {
     if (error.code === FORBIDDEN) {
-      return { ok: false, error: 'Recording payments is available to Directors and Admins only.' };
+      return { ok: false, error: 'Recording payments is available to Directors only.' };
     }
     if (error.code === NOT_FOUND) {
       return {
@@ -197,20 +197,20 @@ export interface DeletePaymentResult {
 
 /** Removes a payment recorded by mistake. */
 export async function deletePayment(paymentId: string): Promise<DeletePaymentResult> {
-  const { supabase, userId, isAdmin } = await checkAdmin();
+  const { supabase, userId, isDirector } = await checkDirector();
 
   if (userId === null) {
     return { ok: false, error: 'You are no longer signed in.' };
   }
-  if (!isAdmin) {
-    return { ok: false, error: 'Removing payments is available to Directors and Admins only.' };
+  if (!isDirector) {
+    return { ok: false, error: 'Removing payments is available to Directors only.' };
   }
 
   const { error } = await supabase.rpc('delete_payment', { p_payment_id: paymentId });
 
   if (error) {
     if (error.code === FORBIDDEN) {
-      return { ok: false, error: 'Removing payments is available to Directors and Admins only.' };
+      return { ok: false, error: 'Removing payments is available to Directors only.' };
     }
     if (error.code === NOT_FOUND) {
       return { ok: false, error: 'That payment was already removed. Reload to see the latest.' };
@@ -236,7 +236,7 @@ export interface FindParentResult {
   parent?: ParentMatch;
 }
 
-type Supabase = Awaited<ReturnType<typeof checkAdmin>>['supabase'];
+type Supabase = Awaited<ReturnType<typeof checkDirector>>['supabase'];
 
 const NO_ACCOUNT = 'No account has that email. The parent needs to join through the parent link first.';
 const NOT_A_PARENT =
@@ -263,15 +263,15 @@ async function resolveParent(
   };
 }
 
-/** Step one: who is this email? The Admin confirms the answer before anything is written. */
+/** Step one: who is this email? The Director confirms the answer before anything is written. */
 export async function findParentByEmail(email: string): Promise<FindParentResult> {
-  const { supabase, userId, isAdmin } = await checkAdmin();
+  const { supabase, userId, isDirector } = await checkDirector();
 
   if (userId === null) {
     return { ok: false, error: 'You are no longer signed in.' };
   }
-  if (!isAdmin) {
-    return { ok: false, error: 'Attaching a kid to a parent is available to Directors and Admins only.' };
+  if (!isDirector) {
+    return { ok: false, error: 'Attaching a kid to a parent is available to Directors only.' };
   }
 
   const parsed = findParentSchema.safeParse({ email });
@@ -295,20 +295,20 @@ export interface AttachKidResult {
  * taking an account id from the browser, and only fills an empty
  * `parent_user_id`, so a kid who already has a parent is never moved. The write
  * is the existing `"admin manage kids"` policy (`has_role('admin')`); a
- * non-Admin's update matches no row.
+ * non-Director's update matches no row.
  *
  * A parent attached here sees the kid's address, emergency contact, photo and
  * payments, so this is deliberately the only place a kid is given to a parent
  * (the app never links by matching an email, ENG-29).
  */
 export async function attachKidToParent(input: { kidId: string; email: string }): Promise<AttachKidResult> {
-  const { supabase, userId, isAdmin } = await checkAdmin();
+  const { supabase, userId, isDirector } = await checkDirector();
 
   if (userId === null) {
     return { ok: false, error: 'You are no longer signed in.' };
   }
-  if (!isAdmin) {
-    return { ok: false, error: 'Attaching a kid to a parent is available to Directors and Admins only.' };
+  if (!isDirector) {
+    return { ok: false, error: 'Attaching a kid to a parent is available to Directors only.' };
   }
 
   const parsed = attachParentSchema.safeParse(input);

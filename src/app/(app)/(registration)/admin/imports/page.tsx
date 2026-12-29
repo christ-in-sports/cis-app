@@ -6,16 +6,16 @@
  * the `batch` search param rather than by component state, so a reload during
  * review returns to the same batch instead of losing it.
  *
- * Admin-only. Unlike `/registrations`, which fetches a role flag and passes it
+ * Director-only. Unlike `/registrations`, which fetches a role flag and passes it
  * down without acting on it, this redirects: there is nothing on this screen a
- * non-Admin may see. RLS is still the real boundary -- `import_batches` and
- * `import_rows` are Admin-only, so a non-Admin who reached this page anyway
+ * non-Director may see. RLS is still the real boundary -- `import_batches` and
+ * `import_rows` are Director-only, so a non-Director who reached this page anyway
  * would simply find no batch.
  */
 
 import { redirect } from 'next/navigation';
 
-import { checkAdmin } from '@/lib/auth/admin';
+import { checkDirector } from '@/lib/auth/director';
 import ImportsClient, { type ReviewBatch, type ReviewRow } from './imports-client';
 
 export const dynamic = 'force-dynamic';
@@ -25,10 +25,10 @@ export default async function ImportsPage({
 }: {
   searchParams: Promise<{ batch?: string }>;
 }) {
-  const { supabase, userId, isAdmin } = await checkAdmin();
+  const { supabase, userId, isDirector } = await checkDirector();
 
   if (userId === null) redirect('/login?redirect=/admin/imports');
-  if (!isAdmin) redirect('/');
+  if (!isDirector) redirect('/');
 
   const { batch: batchId } = await searchParams;
 
@@ -44,9 +44,9 @@ export default async function ImportsPage({
     .eq('id', batchId)
     .maybeSingle();
 
-  // A batch id that does not resolve (stale link, another Admin's batch removed)
+  // A batch id that does not resolve (stale link, another Director's batch removed)
   // falls back to the empty state rather than erroring -- there is nothing the
-  // Admin could do with the error, and starting again is the only way forward.
+  // Director could do with the error, and starting again is the only way forward.
   //
   // Only `ready` (still to review) and `committed` (show what happened) have a
   // screen. Anything else -- a batch abandoned mid-upload, or one that failed

@@ -71,7 +71,7 @@ async function setConsentAs(
   });
 }
 
-async function makeAdmin(client: PoolClient, email: string, role = 'admin'): Promise<string> {
+async function makeAdmin(client: PoolClient, email: string, role = 'director'): Promise<string> {
   const id = await createProfile(client, { email });
   await grantRole(client, id, role);
   return id;
@@ -86,9 +86,9 @@ async function readConsent(client: PoolClient, registrationId: string) {
 }
 
 describe('set_registrations_consent -- authorisation', () => {
-  it.each(['director', 'admin'])('lets %s record consent', async (role) => {
+  it('lets a director record consent', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeAdmin(client, 'consent-admin@test.local', role);
+      const adminId = await makeAdmin(client, 'consent-admin@test.local');
       const regId = await createRegistration(client);
 
       await setConsentAs(client, adminId, regId, true);
@@ -107,7 +107,18 @@ describe('set_registrations_consent -- authorisation', () => {
       await grantRole(client, coachId, 'coach');
       const regId = await createRegistration(client);
 
-      await expect(setConsentAs(client, coachId, regId, true)).rejects.toThrow(/Admin/i);
+      await expect(setConsentAs(client, coachId, regId, true)).rejects.toThrow(/Director/i);
+      expect((await readConsent(client, regId)).consent_given_at).toBeNull();
+    });
+  });
+
+  // Roster management is Director-only (docs/decisions.md, 2026-12-29).
+  it('refuses an admin', async () => {
+    await withTx(pool, async (client) => {
+      const adminId = await makeAdmin(client, 'consent-plain-admin@test.local', 'admin');
+      const regId = await createRegistration(client);
+
+      await expect(setConsentAs(client, adminId, regId, true)).rejects.toThrow(/Director/i);
       expect((await readConsent(client, regId)).consent_given_at).toBeNull();
     });
   });
@@ -118,7 +129,7 @@ describe('set_registrations_consent -- authorisation', () => {
       await grantRole(client, programId, 'program');
       const regId = await createRegistration(client);
 
-      await expect(setConsentAs(client, programId, regId, true)).rejects.toThrow(/Admin/i);
+      await expect(setConsentAs(client, programId, regId, true)).rejects.toThrow(/Director/i);
       expect((await readConsent(client, regId)).consent_given_at).toBeNull();
     });
   });
@@ -128,7 +139,7 @@ describe('set_registrations_consent -- authorisation', () => {
       const nobodyId = await createProfile(client, { email: 'consent-nobody@test.local' });
       const regId = await createRegistration(client);
 
-      await expect(setConsentAs(client, nobodyId, regId, true)).rejects.toThrow(/Admin/i);
+      await expect(setConsentAs(client, nobodyId, regId, true)).rejects.toThrow(/Director/i);
     });
   });
 });
@@ -272,7 +283,7 @@ describe('set_registrations_consent -- marking a batch', () => {
         await createRegistration(client, 'Marina'),
       ];
 
-      await expect(setConsentAs(client, coachId, ids, true)).rejects.toThrow(/Admin/i);
+      await expect(setConsentAs(client, coachId, ids, true)).rejects.toThrow(/Director/i);
       for (const id of ids) {
         expect((await readConsent(client, id)).consent_given_at).toBeNull();
       }

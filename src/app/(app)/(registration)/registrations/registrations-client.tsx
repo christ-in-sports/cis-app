@@ -94,7 +94,7 @@ export interface RosterEntry {
   active: boolean;
   consent_given_at: string | null;
   team_id: string | null;
-  /** Empty for anyone but an Admin -- RLS hides payments (ENG-9). */
+  /** Empty for anyone but a Director -- RLS hides payments (ENG-9). */
   payments: PaymentEntry[];
   kid: Kid;
 }
@@ -215,12 +215,19 @@ const COMPARE: Record<SortKey, (a: RosterEntry, b: RosterEntry) => number> = {
 
 export default function RegistrationsClient({
   initial,
-  isAdmin,
+  canView,
+  isDirector,
   season,
 }: {
   initial: RosterEntry[];
-  /** Holds Director or Admin: roster, payments and CSV import. */
-  isAdmin: boolean;
+  /** Holds Director or Admin: may see the roster and each kid's details. */
+  canView: boolean;
+  /**
+   * Holds Director: may also see and manage payments and consent, add, edit
+   * and remove kids, attach a kid to a parent, and import (docs/decisions.md,
+   * 2026-12-29). RLS enforces the same split.
+   */
+  isDirector: boolean;
   season: { id: string; name: string } | null;
 }) {
   const supabase = createClient();
@@ -448,7 +455,7 @@ export default function RegistrationsClient({
    *
    * The timestamp and the attributed user are both set inside the database
    * function -- nothing here supplies them. One call covers the whole batch, so
-   * a half-applied selection is not a state the Admin can end up in.
+   * a half-applied selection is not a state the Director can end up in.
    */
   const applyConsent = async (ids: string[], received: boolean) => {
     if (ids.length === 0) return;
@@ -595,7 +602,7 @@ export default function RegistrationsClient({
    * each. Every visible row is missing that thing by definition, so ticking can
    * never overwrite a consent date that is already recorded.
    */
-  const canSelect = isAdmin && chase !== null && selectableIds.length > 0;
+  const canSelect = isDirector && chase !== null && selectableIds.length > 0;
 
   /** Switching or leaving a mode drops the selection with it. */
   const toggleChase = (mode: Exclude<ChaseMode, null>) => {
@@ -621,7 +628,7 @@ export default function RegistrationsClient({
   };
 
 
-  if (!isAdmin) {
+  if (!canView) {
     return (
       <>
         <BoardHeader kicker="Registration" title="CISers" />
@@ -647,9 +654,11 @@ export default function RegistrationsClient({
         kicker="Registration"
         title="CISers"
         action={
-          <PrimaryButton className="px-5" onClick={openNew} disabled={!season}>
-            Add
-          </PrimaryButton>
+          isDirector ? (
+            <PrimaryButton className="px-5" onClick={openNew} disabled={!season}>
+              Add
+            </PrimaryButton>
+          ) : undefined
         }
       />
       <RegistrationColumn>
@@ -698,13 +707,13 @@ export default function RegistrationsClient({
         {/* Chasing ~300 paper forms is only practical if the roster can be
             narrowed to who still owes one. Same toggle-chip pattern as the
             import screen's "Show only problems". */}
-        {(missingConsent > 0 ||
-          chase === 'consent' ||
+        {((isDirector && (missingConsent > 0 || chase === 'consent')) ||
           missingPhoto > 0 ||
           missingPhotoOnly ||
-          (isAdmin && (unpaid > 0 || chase === 'payment'))) && (
+          (isDirector && (unpaid > 0 || chase === 'payment'))) && (
           <div className="flex flex-wrap items-center gap-cis-2">
-            {(missingConsent > 0 || chase === 'consent') && (
+            {/* Director only, like payments: consent is not shown to Admin. */}
+            {isDirector && (missingConsent > 0 || chase === 'consent') && (
               <ChaseChip pressed={chase === 'consent'} onClick={() => toggleChase('consent')}>
                 {missingConsent === 0
                   ? 'Everyone has a consent form'
@@ -718,9 +727,9 @@ export default function RegistrationsClient({
                   : `${missingPhoto} still need a photo`}
               </ChaseChip>
             )}
-            {/* Admin only: payments are invisible to every other staff role,
+            {/* Director only: payments are invisible to every other staff role,
                 so for them every kid would read as unpaid. */}
-            {isAdmin && (unpaid > 0 || chase === 'payment') && (
+            {isDirector && (unpaid > 0 || chase === 'payment') && (
               <ChaseChip pressed={chase === 'payment'} onClick={() => toggleChase('payment')}>
                 {unpaid === 0 ? 'Everyone has paid something' : `${unpaid} haven't paid`}
               </ChaseChip>
@@ -804,7 +813,7 @@ export default function RegistrationsClient({
           {/* The roster is empty at the start of a season, which is exactly
               when the once-a-year import matters. Saying so here is what makes
               the feature findable without anyone having to remember it. */}
-          {rows.length === 0 && isAdmin && (
+          {rows.length === 0 && isDirector && (
             <p className="m-0 text-cis-base leading-[1.5]">
               Registering a whole season?{' '}
               <Link
@@ -937,9 +946,9 @@ export default function RegistrationsClient({
                             <span className="font-bold">
                               {r.kid.photo ? 'Photo on file' : 'No photo yet'}
                             </span>
-                            {/* Only an Admin or the kid's parent may change a photo
+                            {/* Only a Director or the kid's parent may change a photo
                                 (the role matrix, `project_spec.md` 1.5). */}
-                            {isAdmin ? (
+                            {isDirector ? (
                                 <PhotoPicker
                                   firstName={r.kid.first_name}
                                   lastName={r.kid.last_name}
@@ -974,6 +983,7 @@ export default function RegistrationsClient({
                             )}
                           </div>
 
+                          {isDirector && (
                           <div className="mb-cis-3 flex flex-wrap items-center gap-cis-2 text-cis-sm">
                             <span className="font-semibold text-cis-ink-muted">Consent</span>
                             <span className="font-bold">
@@ -981,21 +991,20 @@ export default function RegistrationsClient({
                                 ? `Recorded ${fmtDate(r.consent_given_at.slice(0, 10))}`
                                 : 'Not recorded'}
                             </span>
-                            {isAdmin && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  applyConsent([r.registration_id], r.consent_given_at === null)
-                                }
-                                disabled={consentBusy}
-                                className="rounded-cis-chip border-2 border-cis-ink px-3 py-[5px] text-cis-sm font-bold hover:bg-[var(--cis-hover-wash)] disabled:opacity-50"
-                              >
-                                {consentBusy ? 'Saving…' : r.consent_given_at ? 'Clear' : 'Mark received'}
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                applyConsent([r.registration_id], r.consent_given_at === null)
+                              }
+                              disabled={consentBusy}
+                              className="rounded-cis-chip border-2 border-cis-ink px-3 py-[5px] text-cis-sm font-bold hover:bg-[var(--cis-hover-wash)] disabled:opacity-50"
+                            >
+                              {consentBusy ? 'Saving…' : r.consent_given_at ? 'Clear' : 'Mark received'}
+                            </button>
                           </div>
+                          )}
 
-                          {isAdmin && (
+                          {isDirector && (
                             <AttachParent
                               kidName={`${r.kid.first_name} ${r.kid.last_name}`}
                               hasParent={r.kid.has_parent}
@@ -1020,7 +1029,7 @@ export default function RegistrationsClient({
                             />
                           )}
 
-                          {isAdmin && stillOwes(r.payments) && (
+                          {isDirector && stillOwes(r.payments) && (
                             <div className="mb-cis-3">
                               <TextParentLink
                                 guardianName={r.kid.guardian_name}
@@ -1029,7 +1038,7 @@ export default function RegistrationsClient({
                             </div>
                           )}
 
-                          {isAdmin && (
+                          {isDirector && (
                             <PaymentsPanel
                               kidName={`${r.kid.first_name} ${r.kid.last_name}`}
                               payments={r.payments}
@@ -1082,20 +1091,22 @@ export default function RegistrationsClient({
                               ))}
                           </dl>
 
-                          <div className="mt-cis-3 flex gap-cis-2">
-                            <SecondaryButton
-                              className="min-h-cis-tap-min flex-1 px-4 text-cis-base"
-                              onClick={() => openEdit(r)}
-                            >
-                              Edit
-                            </SecondaryButton>
-                            <DangerButton
-                              className="min-h-cis-tap-min px-4 text-cis-base"
-                              onClick={() => remove(r)}
-                            >
-                              Remove
-                            </DangerButton>
-                          </div>
+                          {isDirector && (
+                            <div className="mt-cis-3 flex gap-cis-2">
+                              <SecondaryButton
+                                className="min-h-cis-tap-min flex-1 px-4 text-cis-base"
+                                onClick={() => openEdit(r)}
+                              >
+                                Edit
+                              </SecondaryButton>
+                              <DangerButton
+                                className="min-h-cis-tap-min px-4 text-cis-base"
+                                onClick={() => remove(r)}
+                              >
+                                Remove
+                              </DangerButton>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     )}
@@ -1108,12 +1119,12 @@ export default function RegistrationsClient({
       )}
 
       {/* Import sits beside Export because they are the same idea in opposite
-          directions, and an Admin looking for "get the roster in" looks where
-          "get the roster out" already is. Admin-only, matching the import
+          directions, and a Director looking for "get the roster in" looks where
+          "get the roster out" already is. Director-only, matching the import
           page's own gate. */}
       <div className="flex flex-col gap-cis-2 sm:flex-row">
-        <RosterExport rows={rows} isAdmin={isAdmin} />
-        {isAdmin && (
+        <RosterExport rows={rows} isDirector={isDirector} />
+        {isDirector && (
           <Link href="/admin/imports" className={`${secondaryButtonClasses} w-full sm:flex-1`}>
             Import from CSV
           </Link>

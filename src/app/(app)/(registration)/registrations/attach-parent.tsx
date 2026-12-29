@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * The Admin's "Attach to parent" control on an expanded roster row (ENG-30).
+ * The Director's "Attach to parent" control on an expanded roster row (ENG-30).
  *
  * A kid imported from the Google Form backup has no parent account, so no one
- * but an Admin can see them. This is how an Admin hands such a kid to the
+ * but a Director can see them. This is how a Director hands such a kid to the
  * parent who has since joined. It is two steps on purpose: the parent's name is
  * read back before anything is written, because the person it is attached to
  * can then see the kid's address, emergency contact, photo and payments.

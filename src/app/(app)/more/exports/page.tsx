@@ -36,7 +36,7 @@ export default async function ExportsPage({ searchParams }: {
   switch (selected?.id) {
     case 'kids': {
       const { entries, season } = await loadRoster(supabase, false);
-      controls = season ? <RosterExport rows={entries} isAdmin={roles.has('director') || roles.has('admin')} inline /> : <p>No current season.</p>;
+      controls = season ? <RosterExport rows={entries} isDirector={roles.has('director')} inline /> : <p>No current season.</p>;
       break;
     }
     case 'servants': {

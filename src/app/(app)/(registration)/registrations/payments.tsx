@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The Admin's payment controls on the roster (ENG-9): the per-kid "Payments"
+ * The Director's payment controls on the roster (ENG-9): the per-kid "Payments"
  * block in an expanded row, and the amount + method form the bulk bar uses.
  *
  * Both only *collect* an amount and a method and hand them to the parent, which

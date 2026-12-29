@@ -99,11 +99,16 @@ function entry(overrides: Partial<RosterEntry> = {}): RosterEntry {
   };
 }
 
-function renderRoster(opts: { isAdmin?: boolean; rows?: RosterEntry[] } = {}) {
+/** `director` manages the roster, `admin` only views it, `none` is any other role. */
+type Viewer = 'director' | 'admin' | 'none';
+
+function renderRoster(opts: { as?: Viewer; rows?: RosterEntry[] } = {}) {
+  const as = opts.as ?? 'director';
   return render(
     <RegistrationsClient
       initial={opts.rows ?? [entry()]}
-      isAdmin={opts.isAdmin ?? true}
+      canView={as !== 'none'}
+      isDirector={as === 'director'}
       season={{ id: 'season-1', name: '2026' }}
     />,
   );
@@ -269,8 +274,9 @@ describe('texting a parent about payment', () => {
     expect(smsLink()).not.toBeInTheDocument();
   });
 
-  it('is never shown to someone who is not Admin', () => {
-    renderRoster({ isAdmin: false });
+  it('is never shown to an Admin, who sees the roster but not payments', () => {
+    renderRoster({ as: 'admin' });
+    fireEvent.click(nameToggle());
     expect(smsLink()).not.toBeInTheDocument();
   });
 
@@ -408,10 +414,9 @@ describe('payments -- the "haven\'t paid" chase mode', () => {
     expect(screen.getByRole('button', { name: 'Mina Guirguis' })).toBeInTheDocument();
   });
 
-  // The roster, payments and the import are Admin-only, so anyone else gets the gate
-  // rather than a roster that would read as entirely unpaid.
-  it('shows the Staff only gate, not the roster, to anyone who is not Admin', () => {
-    renderRoster({ isAdmin: false });
+  // Only Director and Admin see the roster, so anyone else gets the gate.
+  it('shows the Staff only gate, not the roster, to anyone who is not Director or Admin', () => {
+    renderRoster({ as: 'none' });
 
     expect(screen.getByRole('heading', { name: 'Staff only' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mina Guirguis' })).not.toBeInTheDocument();
@@ -752,8 +757,16 @@ describe('roster row -- attaching a kid to a parent account (ENG-30)', () => {
     expect(screen.queryByRole('button', { name: 'Attach to parent' })).not.toBeInTheDocument();
   });
 
-  it('is not reachable by anyone but an Admin: the roster is staff-only', () => {
-    renderRoster({ isAdmin: false, rows: [unattached()] });
+  it('is not offered to an Admin, who can view the kid but not attach them', () => {
+    renderRoster({ as: 'admin', rows: [unattached()] });
+    fireEvent.click(screen.getByRole('button', { name: 'Mina Guirguis' }));
+
+    expect(screen.getByText('Emergency contact')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Attach to parent' })).not.toBeInTheDocument();
+  });
+
+  it('is not reachable by anyone else: the roster is staff-only', () => {
+    renderRoster({ as: 'none', rows: [unattached()] });
 
     expect(screen.getByText('Staff only')).toBeInTheDocument();
     expect(screen.queryByText('Parent account')).not.toBeInTheDocument();
@@ -863,5 +876,38 @@ describe('CSV export', () => {
   it('disables export when the season roster is empty', () => {
     renderRoster({ rows: [] });
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled();
+  });
+});
+
+describe('an Admin views the roster without managing it', () => {
+  it('shows every kid and their details, but no payments, consent or edits', () => {
+    renderRoster({ as: 'admin' });
+    fireEvent.click(nameToggle());
+
+    // What an Admin keeps: the roster and each kid's details.
+    expect(screen.getByText('Emergency contact')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /export csv/i })).toBeInTheDocument();
+
+    // What only a Director gets.
+    expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Consent')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark received' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /consent form/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /haven.t paid/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('Payments')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Import from CSV' })).not.toBeInTheDocument();
+  });
+
+  it('gives a Director the same controls', () => {
+    renderRoster({ as: 'director' });
+    fireEvent.click(nameToggle());
+
+    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mark received' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /haven.t paid/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Import from CSV' })).toBeInTheDocument();
   });
 });

@@ -202,7 +202,7 @@ describe('a returning kid', () => {
     expect(screen.getByText('Male')).toBeInTheDocument();
     expect(screen.queryByLabelText('First name')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Date of birth')).not.toBeInTheDocument();
-    expect(screen.getByText(/ask an Admin/i)).toBeInTheDocument();
+    expect(screen.getByText(/ask a Director/i)).toBeInTheDocument();
     // What they may still change is editable and pre-filled.
     expect(field('Home address').value).toBe('1 Church Way, Hayward, CA');
   });
