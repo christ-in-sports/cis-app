@@ -62,7 +62,8 @@ it('Admin cannot promote themselves, grant another role, revoke a Director, or c
   });
 });
 
-it.each(['director', 'admin'])('%s keeps roster, payment, consent, team and attendance operations', async (role) => {
+it('director keeps roster, payment, consent, team and attendance operations', async () => {
+  const role = 'director';
   await withTx(pool, async (client) => {
     const me = await actor(client, role);
     const coach = await actor(client, 'coach');
@@ -86,7 +87,42 @@ it.each(['director', 'admin'])('%s keeps roster, payment, consent, team and atte
   });
 });
 
-it.each(['director', 'admin'])('%s can find a parent without reading their role grants', async (role) => {
+// Roster management is Director-only (docs/decisions.md, 2026-12-29): Admin keeps
+// team and attendance operations but not kids, registrations, consent or payments.
+it('admin keeps team and attendance operations but cannot manage the roster', async () => {
+  await withTx(pool, async (client) => {
+    const director = await actor(client, 'director');
+    const me = await actor(client, 'admin');
+    const season = (await client.query('select id from seasons where is_current limit 1')).rows[0].id;
+    const kid = await asUser(client, director, () => client.query(`insert into kids
+      (first_name,last_name,dob,gender,home_address,emergency_contact_name,emergency_contact_phone,guardian_name,guardian_phone,guardian_email)
+      values ('Role','Kid','2014-03-02','male','1 Main St','EC','555','Guardian','555','g@test.local') returning id`));
+    const reg = (await asUser(client, director, () => client.query(`insert into registrations
+      (kid_id,season_id,grade,division,tshirt_size) values ($1,$2,6,'juniors','M') returning id`, [kid.rows[0].id, season]))).rows[0].id;
+    const payment = await asUser(client, director, () => client.query("select * from record_payments($1::uuid[],2500,'cash')", [[reg]]));
+
+    // Still allowed: reading the roster, teams and attendance.
+    expect((await asUser(client, me, () => client.query('select id from kids where id=$1', [kid.rows[0].id]))).rows).toHaveLength(1);
+    const team = await asUser(client, me, () => client.query("insert into ministry_teams(name,division,season_id) values ($1,'juniors',$2) returning id", [randomUUID(), season]));
+    await asUser(client, me, () => client.query('select assign_attendance_team($1::uuid[],$2)', [[reg], team.rows[0].id]));
+
+    // Refused: writing kids or registrations, consent, payments.
+    await expect(asUser(client, me, () => client.query(`insert into kids
+      (first_name,last_name,dob,gender,home_address,emergency_contact_name,emergency_contact_phone,guardian_name,guardian_phone,guardian_email)
+      values ('No','Kid','2014-03-02','male','x','EC','555','G','555','g@test.local')`))).rejects.toThrow(/row-level security/i);
+    expect((await asUser(client, me, () => client.query("update registrations set tshirt_size='L' where id=$1", [reg]))).rowCount).toBe(0);
+    await expect(asUser(client, me, () => client.query('select set_registrations_consent($1::uuid[],true)', [[reg]])))
+      .rejects.toMatchObject({ code: '42501' });
+    await expect(asUser(client, me, () => client.query("select * from record_payments($1::uuid[],2500,'cash')", [[reg]])))
+      .rejects.toMatchObject({ code: '42501' });
+    await expect(asUser(client, me, () => client.query('select delete_payment($1)', [payment.rows[0].payment_id])))
+      .rejects.toMatchObject({ code: '42501' });
+    expect((await asUser(client, me, () => client.query('select id from payments'))).rows).toEqual([]);
+  });
+});
+
+it('director can find a parent without reading their role grants', async () => {
+  const role = 'director';
   await withTx(pool, async (client) => {
     const me = await actor(client, role);
     const parent = await actor(client, 'parent');
@@ -99,7 +135,7 @@ it.each(['director', 'admin'])('%s can find a parent without reading their role 
   });
 });
 
-it.each(['coach', 'program', 'prayer', 'parent', 'kid'])('%s cannot call the parent-account lookup', async (role) => {
+it.each(['admin', 'coach', 'program', 'prayer', 'parent', 'kid'])('%s cannot call the parent-account lookup', async (role) => {
   await withTx(pool, async (client) => {
     const me = await actor(client, role);
     await expect(asUser(client, me, () => client.query("select * from find_parent_account('someone@test.local')")))

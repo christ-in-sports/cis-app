@@ -107,7 +107,7 @@ export async function registerKid(input: unknown): Promise<RegisterKidResult> {
         return {
           ok: false,
           error:
-            'This kid is already on file from an earlier registration. Ask an Admin to attach them to your account.',
+            'This kid is already on file from an earlier registration. Ask a Director to attach them to your account.',
         };
       case CHECK_FAILED:
         return {

@@ -617,7 +617,7 @@ export default function RegisterClient({
                 ))}
               </dl>
               <p className="m-0 text-cis-sm font-semibold leading-[1.4] text-cis-ink-muted">
-                To correct a name, birthday or gender, ask an Admin.
+                To correct a name, birthday or gender, ask a Director.
               </p>
             </div>
           ) : (

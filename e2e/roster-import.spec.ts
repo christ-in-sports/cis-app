@@ -6,7 +6,8 @@
  * nothing imports silently on upload, and this is the only test that exercises
  * that through the real screen rather than through the database function.
  *
- * Needs the local Supabase stack (`npx supabase start`) and an Admin account.
+ * Needs the local Supabase stack (`npx supabase start`) and a Director account:
+ * the import is Director-only (docs/decisions.md, 2026-12-29).
  * Both are created here if absent, so the suite is self-contained: see
  * `ensureAdmin`.
  */
@@ -71,7 +72,7 @@ async function localStackIsRunning(): Promise<boolean> {
   }
 }
 
-/** Creates the Admin account if it isn't there, and makes sure it holds the role. */
+/** Creates the Director account if it isn't there, and makes sure it holds the role. */
 async function ensureAdmin(): Promise<void> {
   await fetch(`${AUTH_URL}/auth/v1/admin/users`, {
     method: 'POST',
@@ -91,7 +92,7 @@ async function ensureAdmin(): Promise<void> {
   await withDb(async (client) => {
     await client.query(
       `insert into user_roles (user_id, role)
-       select id, 'admin' from auth.users where email = $1
+       select id, 'director' from auth.users where email = $1
        on conflict do nothing`,
       [EMAIL],
     );
@@ -145,9 +146,9 @@ test('upload, review, and commit a roster', async ({ page }) => {
   await page.goto('/admin/imports');
   await expect(page.getByText('Choose CSV file')).toBeVisible();
 
-  // The Admin's Registration tabs, with Import as the current tab.
+  // The Director's Registration tabs, with Import as the current tab.
   const nav = page.getByRole('navigation', { name: 'Registration' });
-  await expect(nav.getByRole('link')).toHaveText(['CISers', 'Import']);
+  await expect(nav.getByRole('link')).toHaveText(['CISers', 'Servants', 'Import', 'Roles']);
   await expect(nav.getByRole('link', { name: 'Import' })).toHaveAttribute('aria-current', 'page');
   await page.screenshot({ path: 'test-results/import-1-empty.png', fullPage: true });
 

@@ -211,6 +211,7 @@ Every PR that touches the items in the "non-negotiable" list must include or upd
 ## 8. Attendance conventions
 
 - Director retains all former Admin permissions. Admin shares operational permissions, but only Director may view all servant registrations, manage user roles, or read/manage servant attendance. Both can submit/read their own servant registration. Always name Director alongside Admin in operational role checks.
+- Roster management is Director-only: payments, consent, adding/editing/removing kids and registrations, staff kid-photo uploads, attaching a kid to a parent, and the CSV import. Admin can view the CISers roster (`canView`) but not manage it (`isDirector`); server code uses `checkDirector()`. See `docs/decisions.md` (2026-12-29).
 
 
 - Attendance UI uses `BoardShell`, `Sheet`, CIS form controls and `AttendanceRow`; attendance mutations go through `src/app/(app)/attendance/actions.ts` with Zod input validation. Team mutations live in `src/app/(app)/teams/actions.ts`.
@@ -259,4 +260,4 @@ Every PR that touches the items in the "non-negotiable" list must include or upd
 ---
 
 *Last updated: keep this line current — if you edit this file, update the date below.*
-**Last updated:** 2026-12-14
+**Last updated:** 2026-12-29

@@ -3,7 +3,7 @@
  * user (ENG-21 / ENG-23). Browser only.
  *
  * It uses the user's own session, never the service role, so the storage INSERT
- * policy is what decides: only an Admin or a Parent may upload, under a random
+ * policy is what decides: only a Director or a Parent may upload, under a random
  * `<uuid>.webp|jpg` name, recorded as theirs. The upload is not attached to a
  * kid yet; the caller passes the returned path to `registerKid` (a new kid) or
  * `replaceKidPhoto`. An upload nobody attaches (an abandoned form) stays in the

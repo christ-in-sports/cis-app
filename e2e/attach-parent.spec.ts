@@ -2,8 +2,8 @@
  * Attaching a CSV-imported kid to a parent account (ENG-30).
  *
  * The CSV import is the backup for families who filled in the Google Form instead
- * of using the app. Those kids have no parent, so only an Admin can see them. The
- * app never links a kid by matching an email (ENG-29), so an Admin does it on
+ * of using the app. Those kids have no parent, so only staff can see them. The
+ * app never links a kid by matching an email (ENG-29), so a Director does it on
  * /registrations: type the parent's email, read back who it is, confirm. Then the
  * parent finds the kid on /register.
  *
@@ -120,7 +120,7 @@ let parentId: string;
 
 test.beforeAll(async () => {
   test.skip(!(await localStackIsRunning()), 'needs a local Supabase stack -- run `npx supabase start` first');
-  await ensureUser(ADMIN, 'E2E Attach Admin', 'admin');
+  await ensureUser(ADMIN, 'E2E Attach Director', 'director');
   parentId = await ensureUser(PARENT, PARENT_NAME, 'parent');
   await ensureUser(COACH, 'E2E Attach Coach', 'coach');
 });
@@ -131,7 +131,7 @@ test.afterAll(async () => {
   }
 });
 
-test('an Admin attaches an imported kid to a parent, who then finds them on Register', async ({ page, browser }) => {
+test('a Director attaches an imported kid to a parent, who then finds them on Register', async ({ page, browser }) => {
   await resetKid();
 
   // The parent cannot see Zed yet: an email on a form is not a link.
@@ -157,7 +157,7 @@ test('an Admin attaches an imported kid to a parent, who then finds them on Regi
   await expect(page.getByText(/not a Parent/)).toBeVisible();
   expect(await zedParent()).toBeNull();
 
-  // The Admin reads the parent back before anything is written.
+  // The Director reads the parent back before anything is written.
   await email.fill(`  ${PARENT.toUpperCase()} `);
   await page.getByRole('button', { name: 'Find parent' }).click();
   await expect(page.getByText(PARENT_NAME)).toBeVisible();

@@ -3,8 +3,8 @@
  *
  * Called after the new path is saved, never before: a failure then leaves a kid
  * with a photo and an unused file, never a kid pointing at nothing. The storage
- * policy lets the uploader or an Admin delete an object once no kid uses it, and
- * quietly refuses anyone else (a parent replacing a photo an Admin uploaded).
+ * policy lets the uploader or a Director delete an object once no kid uses it, and
+ * quietly refuses anyone else (a parent replacing a photo a Director uploaded).
  * Either way the caller carries on, and the file stays until someone deletes it
  * by hand; see `docs/arch_decisions.md`.
  */

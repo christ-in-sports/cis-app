@@ -112,11 +112,11 @@ async function createTeamWithCoach(client: PoolClient, coachUserId: string): Pro
   return teamId;
 }
 
-describe('kids / registrations -- write access is Admin-only', () => {
-  it('an admin can create a kid and a registration', async () => {
+describe('kids / registrations -- write access is Director-only', () => {
+  it('a director can create a kid and a registration', async () => {
     await withTx(pool, async (client) => {
       const adminId = await createProfile(client, { email: 'admin-writes@test.local' });
-      await grantRole(client, adminId, 'admin');
+      await grantRole(client, adminId, 'director');
       const seasonId = await currentSeasonId(client);
 
       const created = await asUser(client, adminId, async () => {
@@ -143,13 +143,13 @@ describe('kids / registrations -- write access is Admin-only', () => {
     });
   });
 
-  // The ticket is explicit that Program Team does NOT get the CSV import, and the
-  // Role Permission Matrix gives "Update full roster" to Admin alone. This is the
-  // reason the six-role model exists at all -- the old is_staff flag could not express it.
-  it('program team can read but cannot write', async () => {
+  // The Role Permission Matrix gives "Update full roster" to the Director alone
+  // (docs/decisions.md, 2026-12-29): Admin and Program Team read the roster but
+  // cannot write it. The old is_staff flag could not express this.
+  it.each(['admin', 'program'])('%s can read but cannot write', async (role) => {
     await withTx(pool, async (client) => {
-      const programId = await createProfile(client, { email: 'program-rw@test.local' });
-      await grantRole(client, programId, 'program');
+      const programId = await createProfile(client, { email: `${role}-rw@test.local` });
+      await grantRole(client, programId, role);
       const kidId = await createKid(client);
       const seasonId = await currentSeasonId(client);
 

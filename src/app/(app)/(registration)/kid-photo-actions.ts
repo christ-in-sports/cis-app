@@ -1,12 +1,12 @@
 'use server';
 
 /**
- * Replaces a kid's photo on behalf of the signed-in Admin or Parent
+ * Replaces a kid's photo on behalf of the signed-in Director or Parent
  * (ENG-21 / ENG-23).
  *
  * The browser has already uploaded the new photo (`uploadKidPhoto`), as the
  * user, into the private bucket. This attaches it through `set_kid_photo()`,
- * which re-checks that the caller is an Admin or the kid's parent and that the
+ * which re-checks that the caller is a Director or the kid's parent and that the
  * upload really is theirs, then deletes the photo it replaced. Everything runs
  * on the user's own session; the role check here is for a readable error, not
  * the boundary.
@@ -41,13 +41,13 @@ const UPLOAD_NOT_FOUND = '02000';
 const ALREADY_USED = '23505';
 
 export async function replaceKidPhoto(input: unknown): Promise<ReplaceKidPhotoResult> {
-  const { supabase, userId, hasRole } = await checkAnyRole(['director', 'admin', 'parent']);
+  const { supabase, userId, hasRole } = await checkAnyRole(['director', 'parent']);
 
   if (userId === null) {
     return { ok: false, error: 'You are no longer signed in.' };
   }
   if (!hasRole) {
-    return { ok: false, error: 'Only an Admin or the kid’s parent can change a photo.' };
+    return { ok: false, error: 'Only a Director or the kid’s parent can change a photo.' };
   }
 
   const parsed = replaceKidPhotoSchema.safeParse(input);

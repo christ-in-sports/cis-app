@@ -4,7 +4,7 @@
  * `record_payments()` and `delete_payment()`.
  *
  * Role-based access is on AGENTS.md §7's must-test list, and both functions are
- * SECURITY DEFINER -- their own has_role('admin') check is the only thing
+ * SECURITY DEFINER -- their own has_role('director') check is the only thing
  * between a coach and a payment record. Like consent, when a payment was
  * recorded and by whom must come from the database, never the caller; that is
  * why the table has no write policy at all.
@@ -102,9 +102,9 @@ async function paymentsFor(client: PoolClient, registrationId: string) {
 const UNKNOWN = '00000000-0000-0000-0000-000000000000';
 
 describe('record_payments -- authorisation', () => {
-  it.each(['director', 'admin'])('lets %s record a payment', async (role) => {
+  it('lets a director record a payment', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-admin@test.local', role);
+      const adminId = await makeUser(client, 'pay-admin@test.local', 'director');
       const { registrationId } = await createRegistration(client);
 
       const rows = await recordAs(client, adminId, registrationId, 4250, 'venmo');
@@ -118,7 +118,8 @@ describe('record_payments -- authorisation', () => {
 
   // SECURITY DEFINER writes regardless of the caller's RLS. A parent is in the
   // list on purpose: they may *read* their kid's payments, never record one.
-  it.each(['coach', 'program', 'prayer', 'parent', 'kid'])(
+  // Admin is refused too: roster management is Director-only (docs/decisions.md, 2026-12-29).
+  it.each(['admin', 'coach', 'program', 'prayer', 'parent', 'kid'])(
     'refuses a user whose only role is %s',
     async (role) => {
       await withTx(pool, async (client) => {
@@ -127,7 +128,7 @@ describe('record_payments -- authorisation', () => {
           parentUserId: role === 'parent' ? id : null,
         });
 
-        await expect(recordAs(client, id, registrationId)).rejects.toThrow(/Admin/i);
+        await expect(recordAs(client, id, registrationId)).rejects.toThrow(/Director/i);
         expect(await paymentsFor(client, registrationId)).toHaveLength(0);
       });
     }
@@ -138,7 +139,7 @@ describe('record_payments -- authorisation', () => {
       const id = await makeUser(client, 'pay-nobody@test.local');
       const { registrationId } = await createRegistration(client);
 
-      await expect(recordAs(client, id, registrationId)).rejects.toThrow(/Admin/i);
+      await expect(recordAs(client, id, registrationId)).rejects.toThrow(/Director/i);
     });
   });
 
@@ -159,9 +160,9 @@ describe('record_payments -- authorisation', () => {
 });
 
 describe('record_payments -- provenance', () => {
-  it('attributes the payment to the calling admin and stamps the database time', async () => {
+  it('attributes the payment to the calling director and stamps the database time', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-prov@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-prov@test.local', 'director');
       const { registrationId } = await createRegistration(client);
 
       await recordAs(client, adminId, registrationId);
@@ -176,7 +177,7 @@ describe('record_payments -- provenance', () => {
 describe('record_payments -- what it accepts', () => {
   it('allows partial payments: a second payment is added, not merged', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-partial@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-partial@test.local', 'director');
       const { registrationId } = await createRegistration(client);
 
       await recordAs(client, adminId, registrationId, 4000, 'cash');
@@ -189,7 +190,7 @@ describe('record_payments -- what it accepts', () => {
 
   it('accepts a payment made through the church', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-church@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-church@test.local', 'director');
       const { registrationId } = await createRegistration(client);
 
       await recordAs(client, adminId, registrationId, 10000, 'church');
@@ -206,7 +207,7 @@ describe('record_payments -- what it accepts', () => {
     ['an unknown method', 8500, 'zelle'],
   ])('rejects %s', async (_label, amount, method) => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-bad@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-bad@test.local', 'director');
       const { registrationId } = await createRegistration(client);
 
       await expect(recordAs(client, adminId, registrationId, amount, method)).rejects.toThrow(
@@ -218,7 +219,7 @@ describe('record_payments -- what it accepts', () => {
 
   it('accepts the $1,000 ceiling exactly', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-max@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-max@test.local', 'director');
       const { registrationId } = await createRegistration(client);
 
       await recordAs(client, adminId, registrationId, 100_000);
@@ -230,7 +231,7 @@ describe('record_payments -- what it accepts', () => {
 describe('record_payments -- recording a batch', () => {
   it('records the same payment for every registration in one call', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-bulk1@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-bulk1@test.local', 'director');
       const a = await createRegistration(client, { first: 'Mina' });
       const b = await createRegistration(client, { first: 'Marina' });
 
@@ -248,7 +249,7 @@ describe('record_payments -- recording a batch', () => {
   // A double tick must not charge a family twice.
   it('collapses a registration listed twice into one payment', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-bulk2@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-bulk2@test.local', 'director');
       const { registrationId } = await createRegistration(client);
 
       await recordAs(client, adminId, [registrationId, registrationId]);
@@ -259,7 +260,7 @@ describe('record_payments -- recording a batch', () => {
 
   it('applies nothing at all when one id in the batch is unknown', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-bulk3@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-bulk3@test.local', 'director');
       const { registrationId } = await createRegistration(client);
 
       await expect(recordAs(client, adminId, [registrationId, UNKNOWN])).rejects.toThrow(
@@ -271,7 +272,7 @@ describe('record_payments -- recording a batch', () => {
 
   it('refuses an empty batch rather than silently doing nothing', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-bulk4@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-bulk4@test.local', 'director');
 
       await expect(recordAs(client, adminId, [])).rejects.toThrow(/No registrations given/i);
     });
@@ -279,9 +280,9 @@ describe('record_payments -- recording a batch', () => {
 });
 
 describe('delete_payment', () => {
-  it('lets an admin remove a payment, leaving the others', async () => {
+  it('lets a director remove a payment, leaving the others', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-del1@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-del1@test.local', 'director');
       const { registrationId } = await createRegistration(client);
       const [first] = await recordAs(client, adminId, registrationId, 4000);
       await recordAs(client, adminId, registrationId, 4500);
@@ -294,23 +295,23 @@ describe('delete_payment', () => {
     });
   });
 
-  it.each(['coach', 'program', 'parent'])('refuses a %s', async (role) => {
+  it.each(['admin', 'coach', 'program', 'parent'])('refuses a %s', async (role) => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, `pay-del-a-${role}@test.local`, 'admin');
+      const adminId = await makeUser(client, `pay-del-a-${role}@test.local`, 'director');
       const otherId = await makeUser(client, `pay-del-${role}@test.local`, role);
       const { registrationId } = await createRegistration(client, {
         parentUserId: role === 'parent' ? otherId : null,
       });
       const [p] = await recordAs(client, adminId, registrationId);
 
-      await expect(deleteAs(client, otherId, p.payment_id)).rejects.toThrow(/Admin/i);
+      await expect(deleteAs(client, otherId, p.payment_id)).rejects.toThrow(/Director/i);
       expect(await paymentsFor(client, registrationId)).toHaveLength(1);
     });
   });
 
   it('raises on a payment that does not exist', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-del2@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-del2@test.local', 'director');
 
       await expect(deleteAs(client, adminId, UNKNOWN)).rejects.toThrow(/no longer exists/i);
     });
@@ -327,7 +328,7 @@ describe('payments -- RLS', () => {
 
   it("lets a parent read their own kid's payments and no one else's", async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-rls-admin@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-rls-admin@test.local', 'director');
       const parentId = await makeUser(client, 'pay-rls-parent@test.local', 'parent');
       const mine = await createRegistration(client, { first: 'Mine', parentUserId: parentId });
       const theirs = await createRegistration(client, { first: 'Theirs' });
@@ -337,9 +338,9 @@ describe('payments -- RLS', () => {
     });
   });
 
-  it('lets an admin read every payment', async () => {
+  it('lets a director read every payment', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-rls-admin2@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-rls-admin2@test.local', 'director');
       const a = await createRegistration(client, { first: 'A' });
       const b = await createRegistration(client, { first: 'B' });
       await recordAs(client, adminId, [a.registrationId, b.registrationId]);
@@ -351,10 +352,10 @@ describe('payments -- RLS', () => {
   });
 
   // Unlike the rest of the kid's record, payments are not roster data: the
-  // permission matrix gives them to Admin and Parents only.
-  it.each(['coach', 'program', 'prayer'])('hides every payment from a %s', async (role) => {
+  // permission matrix gives them to the Director and Parents only.
+  it.each(['admin', 'coach', 'program', 'prayer'])('hides every payment from a %s', async (role) => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, `pay-rls-a-${role}@test.local`, 'admin');
+      const adminId = await makeUser(client, `pay-rls-a-${role}@test.local`, 'director');
       const otherId = await makeUser(client, `pay-rls-${role}@test.local`, role);
       const { registrationId } = await createRegistration(client);
       await recordAs(client, adminId, registrationId);
@@ -363,7 +364,7 @@ describe('payments -- RLS', () => {
     });
   });
 
-  // No write policy exists, so even an Admin cannot hand-craft a row with
+  // No write policy exists, so even a Director cannot hand-craft a row with
   // someone else's name or a back-dated time through PostgREST.
   it.each([
     ['INSERT', (regId: string) => [
@@ -373,9 +374,9 @@ describe('payments -- RLS', () => {
       `update payments set amount_cents = 1 where registration_id = $1 returning id`, [regId]] as const],
     ['DELETE', (regId: string) => [
       `delete from payments where registration_id = $1 returning id`, [regId]] as const],
-  ])('refuses a direct %s even from an admin', async (_verb, statement) => {
+  ])('refuses a direct %s even from a director', async (_verb, statement) => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-rls-write@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-rls-write@test.local', 'director');
       const { registrationId } = await createRegistration(client);
       await recordAs(client, adminId, registrationId);
       const [sql, params] = statement(registrationId);
@@ -402,7 +403,7 @@ describe('payments -- RLS', () => {
 describe('payments survive the other registration writes', () => {
   it('a re-import of the same kid keeps their payments', async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-reimport@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-reimport@test.local', 'director');
       const { registrationId } = await createRegistration(client);
       await recordAs(client, adminId, registrationId);
 
@@ -439,7 +440,7 @@ describe('payments survive the other registration writes', () => {
 
   it("a parent re-saving the form keeps their kid's payments", async () => {
     await withTx(pool, async (client) => {
-      const adminId = await makeUser(client, 'pay-resave-admin@test.local', 'admin');
+      const adminId = await makeUser(client, 'pay-resave-admin@test.local', 'director');
       const parentId = await makeUser(client, 'pay-resave-parent@test.local', 'parent');
       const { kidId, registrationId } = await createRegistration(client, { parentUserId: parentId });
       await recordAs(client, adminId, registrationId);

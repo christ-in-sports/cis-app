@@ -18,8 +18,8 @@ const labels = (roles: Parameters<typeof registrationNavItems>[0]) =>
 const none = { isParent: false, isAdmin: false };
 
 describe('registrationNavItems', () => {
-  it('gives an Admin roster and import without servants or role management', () => {
-    expect(labels({ ...none, isAdmin: true })).toEqual(['CISers', 'Import']);
+  it('gives an Admin the roster only: no import, servants or role management', () => {
+    expect(labels({ ...none, isAdmin: true })).toEqual(['CISers']);
   });
 
   it('gives a parent Register, and no roster, import or roles', () => {

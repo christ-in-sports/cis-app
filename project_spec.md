@@ -38,7 +38,7 @@ The app supports **7 roles**. A person may hold more than one role simultaneousl
 | Role | Who They Are |
 |---|---|
 | **Director** | Program leadership — full visibility and control |
-| **Admin** | Operational administration; no access to other servants’ registrations or user-role management |
+| **Admin** | Operational administration; views the CISers roster but cannot manage it (payments, consent, kid edits, CSV import), and has no access to other servants’ registrations or user-role management |
 | **Program Team** | Servants managing logistics, scheduling, equipment |
 | **Coaches** | Lead a specific team (Juniors or Ambassadors division) |
 | **Prayer Team** | Manage spiritual content and scoring |
@@ -60,7 +60,9 @@ The app supports **7 roles**. A person may hold more than one role simultaneousl
 | View spiritual standings | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Update spiritual standings | ✓ | ✓ | ✗ | ✗ | ✓ | ✗ | ✗ |
 | View full roster | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ |
-| Update full roster | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Update full roster (add, edit, remove kids; attach a kid to a parent) | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Import the roster from CSV | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| View and record consent | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Manage attendance sessions, teams & coach assignments | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ |
 | Assign registered kids to season teams | ✓ | ✓ | ✓ (team only) | ✗ | ✗ | ✗ | ✗ |
 | Archive and restore attendance | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ |
@@ -73,11 +75,12 @@ The app supports **7 roles**. A person may hold more than one role simultaneousl
 | Create/delete days and mark servant attendance | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Update verse/psalm points | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ |
 | View verses & psalms | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Register kids | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✓ (self) |
+| Register kids | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ (self) |
 | View kid home address & emergency contact | ✓ | ✓ | ✓ | ✓ (own team) | ✗ | ✓ (own kids) | ✗ |
 | View kid photo | ✓ | ✓ | ✓ | ✓ (own team) | ✗ | ✓ (own kids) | ✗ |
-| Upload or replace kid photo | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ (own kids) | ✗ |
-| Process payments | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ |
+| Upload or replace kid photo | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ (own kids) | ✗ |
+| View and record registration payments | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ (own kids, view) | ✗ |
+| Process payments | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ |
 | AI team generation | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | View equipment list | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ |
 | Update equipment list | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ |
@@ -219,7 +222,7 @@ Most state in this app is **server state** — rosters, standings, attendance, c
 
 - **Auth** happens through Supabase Auth (email/OTP or magic link). JWT includes role claims used by RLS policies.
 - **Roles** live only in `user_roles` and are checked with `has_role('<role>')` (SQL) or `checkRole()` / `getMyRoles()` (server code). There are no `is_staff()` / `is_coach()` helpers or profile flags (removed 2026-10-19, ENG-16). Servant accounts, created with the shared servant signup code, start with no role until a Director grants one. Parent accounts come from `/join?code=<PARENT_JOIN_CODE>` (ENG-31): the parent gives a name and email and types the 6-digit email code (`signInWithOtp` / `verifyOtp`, never a magic link), and a Server Action (`src/app/(auth)/join/actions.ts`) grants Parent with the service role only after the code is verified. A new parent's account is created on the server with the admin API before the code is sent, because the hosted project keeps "Allow new users to sign up" off so no one can create an account by calling Auth directly. Every step re-checks the join code on the server, and a wrong or missing code shows only a notice. Someone already signed in (a servant who is also a parent) gets one button that adds Parent to their own account, and a Parent goes straight to `/register`. Changing the env var retires old links; a Director can still remove Parent from any account. Parent is the one role not granted by a Director; `user_roles` management stays Director-only under RLS. Sessions use Supabase's defaults, so a parent enters a code only on a new device or after signing out. Hosted Auth sends its email through Resend (custom SMTP). Reasoning: `docs/arch_decisions.md` (2026-10-25).
-- **Director and Admin:** existing Admin grants migrate to Director. Both roles retain the former operational permissions; only Director can view all servant registrations or manage/read other users’ roles. Admin can still submit/read their own servant registration. `find_parent_account(p_email)` is an authenticated Director/Admin-only lookup used to attach kids without exposing role lists. Apply the enum migration before the permissions migration and deploy the app afterward.
+- **Director and Admin:** existing Admin grants migrate to Director. Both roles retain the former operational permissions; only Director can view all servant registrations or manage/read other users’ roles. Admin can still submit/read their own servant registration. `find_parent_account(p_email)` is an authenticated Director/Admin-only lookup used to attach kids without exposing role lists. Apply the enum migration before the permissions migration and deploy the app afterward. Roster management is now Director-only (2026-12-29): payments (`read payments`, `record_payments`, `delete_payment`), consent (`set_registrations_consent`), kid and registration writes (`director manage kids` / `director manage registrations`, `set_kid_photo` and kid-photo upload/delete for staff, `find_parent_account`), and the CSV import (`director manage import batches` / `rows`, `import_commit`). Admin still reads the roster through `can_read_kid()`. Server code checks `checkDirector()` (`src/lib/auth/director.ts`).
 - **All permission enforcement lives in Postgres RLS policies**, not just the UI. The UI hides/shows based on role for UX only — it is not the security boundary.
 - **Server Actions / API routes** in Next.js are the only layer allowed to call Stripe and Claude APIs — never call these directly from the client.
 - **Edge Functions** handle background/triggered work: sending push notifications, processing scheduled reminders.
@@ -255,7 +258,7 @@ Divisions (`juniors` / `ambassadors`) are an attribute on `Registration` and `Te
 `?` marks an optional (nullable) field. Field notes for `Kid` and `Registration`:
 
 - **Contact fields:** `Kid.email` and `Kid.phone` are the kid's own and optional. `guardian_name`, `guardian_phone` and `guardian_email` are required. `emergency_contact_name` and `emergency_contact_phone` are required.
-- **`parent_user_id`** is nullable so a kid can exist (e.g., from the backup CSV import) without a parent account. It is set only by `register_kid()`, for kids the parent registers themselves, or by an Admin. Kids are never attached to a parent automatically by matching `guardian_email`: `link_my_kids()` was dropped (ENG-29), because anyone holding the parent join link becomes a Parent (ENG-27; `docs/arch_decisions.md`, 2026-10-25). The app is the main way a parent registers a kid; the CSV import is the backup for families who could not use it and filled in the Google Form instead. A CSV-imported kid stays with no parent until an Admin attaches it on `/registrations` ("Attach to parent": type the parent's email, read back who it is, confirm; it fills `parent_user_id` only while empty, ENG-30), and `register_kid()` refuses (`55007`, "already on file; ask an Admin to attach them") when a parent tries to register a kid with the same first name, last name and date of birth as an unlinked one, so the roster never shows the child twice. Twins differ by first name and are unaffected. The inline guardian fields stay as the contact snapshot either way. One parent may have many kids; a kid has at most one linked parent for now.
+- **`parent_user_id`** is nullable so a kid can exist (e.g., from the backup CSV import) without a parent account. It is set only by `register_kid()`, for kids the parent registers themselves, or by a Director. Kids are never attached to a parent automatically by matching `guardian_email`: `link_my_kids()` was dropped (ENG-29), because anyone holding the parent join link becomes a Parent (ENG-27; `docs/arch_decisions.md`, 2026-10-25). The app is the main way a parent registers a kid; the CSV import is the backup for families who could not use it and filled in the Google Form instead. A CSV-imported kid stays with no parent until a Director attaches it on `/registrations` ("Attach to parent": type the parent's email, read back who it is, confirm; it fills `parent_user_id` only while empty, ENG-30), and `register_kid()` refuses (`55007`, "already on file; ask an Admin to attach them") when a parent tries to register a kid with the same first name, last name and date of birth as an unlinked one, so the roster never shows the child twice. Twins differ by first name and are unaffected. The inline guardian fields stay as the contact snapshot either way. One parent may have many kids; a kid has at most one linked parent for now.
 - **`allergies`** holds allergies and medical notes. It is retained from the earlier schema.
 - **`grade`** is an integer from 4 to 12. **`division`** must be `juniors` when grade < 7, `ambassadors` when grade > 7, and either when grade = 7. Enforce this with a database `CHECK` constraint on `Registration`; the Zod schema mirrors it for form errors.
 - **`tshirt_size`** is one of `YS`, `YM`, `YL`, `XS`, `S`, `M`, `L`, `XL`, `XXL`.
@@ -266,14 +269,15 @@ Divisions (`juniors` / `ambassadors`) are an attribute on `Registration` and `Te
 - **Parents write through `register_kid()`, not table policies.** It creates the kid or updates a returning one, then upserts this season's `Registration`, in one transaction. Consent (`consent_given_at`, `consent_by_user_id`) is stamped inside it with `now()` and `auth.uid()`. For a returning kid the parent may edit everything except `first_name`, `last_name`, `dob` and `gender` (the returning-kid matching key, plus gender), and never `skill_tags`. Submitting again in the same season edits the registration and re-stamps consent, until an Admin assigns a `team_id`. A new registration has `source = 'parent'`. Any signed-in user can read only the current `Season`.
 - **Servants write through `submit_servant_registration()`, not table policies.** `user_id`, `season_id` (the current season) and `email` are set by the function; the table grants API roles `SELECT` only, with a policy for the owner and Admin. Submitting again edits the row, and it returns whether the row was new; the first submission of a season sends a confirmation email (no DOB or address in it). A signed-in user with no role is redirected to `/servant-registration` from the home page and the Sports, Attendance and Registration areas. Serving servants choose exactly one session preference (Juniors or Ambassadors), because both run at the same time; placement is not guaranteed. The form and database enforce one choice on save, and `/servants` and CSV exports show the saved preference. Older registrations with both sessions remain on file until the servant chooses one on their next save. Not serving clears the session and sub-team answers. Any signed-in user can read the current `Season` (the form needs its name).
 - **`Registration` is unique on (`kid_id`, `season_id`).** `Attendance_Kid` references the registration through `registration_id`; `SpiritualRecord` still references `kid_id`.
-- **Payments are recorded by an Admin, by hand, until Stripe (v1.0).** Writes go only through `record_payments(registration_ids[], amount_cents, method)` and `delete_payment(id)`, both admin-only, with `received_at` and `recorded_by` stamped by the database. The table has no write policy. Admin and the kid's linked parent can read payments; Program Team and coaches cannot. The fee and the payment methods shown to parents are constants in `src/lib/registration/payment.ts`. The fee is $100 per kid (`REGISTRATION_FEE_CENTS = 10000`). The parent form never shows payment status, and the CSV import never creates payments.
+- **Payments are recorded by a Director, by hand, until Stripe (v1.0).** Writes go only through `record_payments(registration_ids[], amount_cents, method)` and `delete_payment(id)`, both Director-only, with `received_at` and `recorded_by` stamped by the database. The table has no write policy. The Director and the kid's linked parent can read payments; Admin, Program Team and coaches cannot. The fee and the payment methods shown to parents are constants in `src/lib/registration/payment.ts`. The fee is $100 per kid (`REGISTRATION_FEE_CENTS = 10000`). The parent form never shows payment status, and the CSV import never creates payments.
 
 CISers CSV export asks for Juniors only, Ambassadors only, or both. It uses the full
 current-season roster regardless of page filters and table sort, ordered by division
 (Juniors before Ambassadors), numeric grade ascending, then first name and last name
 ascending. The columns are every field a kid's details panel shows: the kid and contact
-fields, then top sports, outside league and sports, Sundays missed, and the consent date. For a Director or Admin it adds the amount paid, the payment methods and whether
-the fee is still owed (`roster-csv.ts`). The filename names the division choice.
+fields, then top sports, outside league and sports, and Sundays missed. For a Director it adds the
+consent date, the amount paid, the payment methods and whether the fee is still owed
+(`roster-csv.ts`). The filename names the division choice.
 
 ### 2027 season templates
 
@@ -355,7 +359,7 @@ self-attendance story with the Director-managed servant roll call.
 - **Zod schemas** should be the single source of truth for a shape's validation and, where practical, its TypeScript type (`z.infer`).
 - **Server Actions preferred** over client-side fetch + API route for mutations, unless a stable REST endpoint is genuinely needed (e.g., Stripe webhooks).
 - **No secrets in client code** — Stripe secret key, Claude API key, Supabase service role key stay server-side only.
-- **CSV import (MVP)**: build as a server-side parser + validator that maps each row to a `Kid` plus a `Registration` for the active season (matching returning kids to existing `Kid` records on first name + last name + DOB, case-insensitive and whitespace-trimmed, instead of creating duplicates), reports row-level errors, and requires Admin review before committing to the database.
+- **CSV import (MVP)**: build as a server-side parser + validator that maps each row to a `Kid` plus a `Registration` for the active season (matching returning kids to existing `Kid` records on first name + last name + DOB, case-insensitive and whitespace-trimmed, instead of creating duplicates), reports row-level errors, and requires Director review before committing to the database.
 - **Account emails are private.** `profiles` (id, email, display name) is readable only by its owner and Admin, never by signed-out visitors, and a user may edit only their own display name (2026-10-20). A screen that needs another person's name gets a narrow view, not a wider policy.
 - **Migrations**: use Supabase CLI migrations, committed to the repo — never make schema changes directly in the Supabase dashboard for anything beyond prototyping.
 

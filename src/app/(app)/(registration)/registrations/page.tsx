@@ -6,7 +6,10 @@ import { loadRoster } from './roster-data';
 export default async function RegistrationsPage() {
   const { supabase, userId, roles } = await getMyRoles();
   if (!userId) redirect('/login?redirect=/registrations');
-  const isAdmin = roles.has('director') || roles.has('admin');
+  // Director and Admin see the roster; only Director manages it (payments,
+  // consent, edits, attach, import). RLS enforces the same split.
+  const canView = roles.has('director') || roles.has('admin');
+  const isDirector = roles.has('director');
   const { entries, season } = await loadRoster(supabase);
-  return <RegistrationsClient initial={entries} isAdmin={isAdmin} season={season} />;
+  return <RegistrationsClient initial={entries} canView={canView} isDirector={isDirector} season={season} />;
 }

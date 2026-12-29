@@ -11,7 +11,7 @@
  * rather than needing the client to re-fetch after a POST.
  *
  * The work itself is one `import_commit()` call. Everything that matters --
- * the Admin check, the already-committed guard, matching returning kids, and
+ * the Director check, the already-committed guard, matching returning kids, and
  * writing both tables atomically -- happens inside that function, in a single
  * transaction. This wrapper exists to authenticate the caller early enough to
  * give a useful message, and to turn Postgres errors into readable ones.
@@ -19,7 +19,7 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { checkAdmin } from '@/lib/auth/admin';
+import { checkDirector } from '@/lib/auth/director';
 
 export interface CommitResult {
   ok: boolean;
@@ -37,13 +37,13 @@ const NOT_READY = '55000';
 const FORBIDDEN = '42501';
 
 export async function commitImportBatch(batchId: string): Promise<CommitResult> {
-  const { supabase, userId, isAdmin } = await checkAdmin();
+  const { supabase, userId, isDirector } = await checkDirector();
 
   if (userId === null) {
     return { ok: false, error: 'You are no longer signed in.' };
   }
-  if (!isAdmin) {
-    return { ok: false, error: 'CSV import is available to Directors and Admins only.' };
+  if (!isDirector) {
+    return { ok: false, error: 'CSV import is available to Directors only.' };
   }
 
   const { data, error } = await supabase.rpc('import_commit', { p_batch_id: batchId });
@@ -59,7 +59,7 @@ export async function commitImportBatch(batchId: string): Promise<CommitResult> 
       };
     }
     if (error.code === FORBIDDEN) {
-      return { ok: false, error: 'CSV import is available to Directors and Admins only.' };
+      return { ok: false, error: 'CSV import is available to Directors only.' };
     }
 
     console.error('import_commit failed:', error.message);
@@ -75,7 +75,7 @@ export async function commitImportBatch(batchId: string): Promise<CommitResult> 
 
   // Only the roster. Revalidating /admin/imports would re-render this page with
   // the batch now `committed`, which the page treats as nothing to review -- so
-  // the component would remount and discard the summary the Admin is about to
+  // the component would remount and discard the summary the Director is about to
   // be shown. The page is `force-dynamic` anyway, so there is no cached copy of
   // it to bust; the next navigation re-renders regardless.
   revalidatePath('/registrations');

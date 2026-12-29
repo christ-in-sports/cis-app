@@ -170,16 +170,16 @@ async function commitAs(client: PoolClient, userId: string, batchId: string) {
   });
 }
 
-async function makeAdmin(client: PoolClient, email: string, role = 'admin'): Promise<string> {
+async function makeAdmin(client: PoolClient, email: string, role = 'director'): Promise<string> {
   const id = await createProfile(client, { email });
   await grantRole(client, id, role);
   return id;
 }
 
-describe('import staging tables -- Admin only', () => {
-  it.each(['director', 'admin'])('%s can create and read a batch', async (role) => {
+describe('import staging tables -- Director only', () => {
+  it('a director can create and read a batch', async () => {
     await withCleanTx(async (client) => {
-      const adminId = await makeAdmin(client, 'imp-admin@test.local', role);
+      const adminId = await makeAdmin(client, 'imp-admin@test.local');
       const seasonId = await currentSeasonId(client);
 
       const rows = await asUser(client, adminId, async () => {
@@ -198,6 +198,31 @@ describe('import staging tables -- Admin only', () => {
 
   // Program Team can read the roster, but ENG-5 is explicit that CSV import is
   // Admin-only -- so unlike `kids`, there is no wider read policy here.
+  // Roster management is Director-only (docs/decisions.md, 2026-12-29).
+  it('an admin can neither read nor write batches', async () => {
+    await withCleanTx(async (client) => {
+      const directorId = await makeAdmin(client, 'imp-dir@test.local');
+      const adminId = await makeAdmin(client, 'imp-plain-admin@test.local', 'admin');
+      await stageBatch(client, { uploadedBy: directorId, rows: [] });
+      const seasonId = await currentSeasonId(client);
+
+      const visible = await asUser(client, adminId, async () => {
+        const r = await client.query('select id from import_batches');
+        return r.rowCount;
+      });
+      expect(visible).toBe(0);
+
+      await expect(
+        asUser(client, adminId, async () => {
+          await client.query(
+            `insert into import_batches (file_name, season_id) values ('x.csv', $1)`,
+            [seasonId]
+          );
+        })
+      ).rejects.toThrow(/row-level security/i);
+    });
+  });
+
   it('program team can neither read nor write batches', async () => {
     await withCleanTx(async (client) => {
       const adminId = await makeAdmin(client, 'imp-admin2@test.local');
@@ -277,10 +302,24 @@ describe('import_commit -- authorisation', () => {
         rows: [{ rowNumber: 2, parsed: parsedPayload() }],
       });
 
-      await expect(commitAs(client, coachId, batchId)).rejects.toThrow(/Admin/i);
+      await expect(commitAs(client, coachId, batchId)).rejects.toThrow(/Director/i);
 
       const kids = await client.query('select id from kids');
       expect(kids.rowCount).toBe(0);
+    });
+  });
+
+  it('refuses an admin', async () => {
+    await withCleanTx(async (client) => {
+      const directorId = await makeAdmin(client, 'imp-dir2@test.local');
+      const adminId = await makeAdmin(client, 'imp-plain-admin2@test.local', 'admin');
+
+      const batchId = await stageBatch(client, {
+        uploadedBy: directorId,
+        rows: [{ rowNumber: 2, parsed: parsedPayload() }],
+      });
+
+      await expect(commitAs(client, adminId, batchId)).rejects.toThrow(/Director/i);
     });
   });
 
@@ -295,7 +334,7 @@ describe('import_commit -- authorisation', () => {
         rows: [{ rowNumber: 2, parsed: parsedPayload() }],
       });
 
-      await expect(commitAs(client, programId, batchId)).rejects.toThrow(/Admin/i);
+      await expect(commitAs(client, programId, batchId)).rejects.toThrow(/Director/i);
     });
   });
 });

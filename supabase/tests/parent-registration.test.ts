@@ -601,7 +601,7 @@ describe('a parent only sees their own kids', () => {
 // the boundary is the `"admin manage kids"` policy. What matters here is that no
 // one else can do it, and that once attached, the parent sees that kid and no one
 // else does.
-describe('attaching an imported kid to a parent (Admin only)', () => {
+describe('attaching an imported kid to a parent (Director only)', () => {
   const attach = (client: PoolClient, userId: string, kidId: string, parentId: string) =>
     asUser(client, userId, async () => {
       const r = await client.query(
@@ -614,13 +614,14 @@ describe('attaching an imported kid to a parent (Admin only)', () => {
   const ownerOf = async (client: PoolClient, kidId: string) =>
     (await client.query('select parent_user_id from kids where id = $1', [kidId])).rows[0].parent_user_id;
 
+  // Attaching is Director-only (docs/decisions.md, 2026-12-29).
   async function makeAdmin(client: PoolClient, email: string) {
     const id = await createProfile(client, { email });
-    await grantRole(client, id, 'admin');
+    await grantRole(client, id, 'director');
     return id;
   }
 
-  it('lets an Admin attach a kid who has no parent', async () => {
+  it('lets a Director attach a kid who has no parent', async () => {
     await withTx(pool, async (client) => {
       const admin = await makeAdmin(client, 'att-admin@test.local');
       const parentId = await makeParent(client, 'att-parent@test.local');
@@ -631,7 +632,7 @@ describe('attaching an imported kid to a parent (Admin only)', () => {
     });
   });
 
-  it.each(['parent', 'coach', 'program', 'prayer', 'kid'])('does not let a %s attach a kid', async (role) => {
+  it.each(['admin', 'parent', 'coach', 'program', 'prayer', 'kid'])('does not let a %s attach a kid', async (role) => {
     await withTx(pool, async (client) => {
       const actor = await createProfile(client, { email: `att-${role}@test.local` });
       await grantRole(client, actor, role);
@@ -702,10 +703,13 @@ describe('attaching an imported kid to a parent (Admin only)', () => {
     });
   });
 
-  // The Server Action finds the parent by email under the Admin's own session.
-  it('lets an Admin, and no one else, look an account up by email', async () => {
+  // Profiles stay readable to Director and Admin; role grants stay Director-only.
+  // (The Server Action now looks parents up through find_parent_account(), which
+  // is Director-only: see director-admin.test.ts.)
+  it('lets an Admin, and no one else, read an account by email, but not its role grants', async () => {
     await withTx(pool, async (client) => {
-      const admin = await makeAdmin(client, 'att-admin4@test.local');
+      const admin = await createProfile(client, { email: 'att-admin4@test.local' });
+      await grantRole(client, admin, 'admin');
       const target = await makeParent(client, 'att-target4@test.local');
       const snoop = await makeParent(client, 'att-snoop4@test.local');
 

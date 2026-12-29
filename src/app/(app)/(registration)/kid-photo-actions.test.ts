@@ -40,10 +40,10 @@ beforeEach(() => {
 });
 
 describe('replaceKidPhoto -- who may call it', () => {
-  it('asks for an Admin or a Parent, and nobody else', async () => {
+  it('asks for a Director or a Parent, and nobody else', async () => {
     await replaceKidPhoto(input);
 
-    expect(checkAnyRole).toHaveBeenCalledWith(['director', 'admin', 'parent']);
+    expect(checkAnyRole).toHaveBeenCalledWith(['director', 'parent']);
   });
 
   it('tells a signed-out caller, and does nothing', async () => {
