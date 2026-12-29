@@ -10,7 +10,7 @@ const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ??
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU';
 const PASSWORD = 'localdevpassword123';
 
-test('Director assigns a season division and exports a multirole servant once', async ({ page }) => {
+test('Director assigns a division and exports only currently serving servants', async ({ page }) => {
   for (const url of [DB_URL, AUTH_URL]) {
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname)) {
       throw new Error('Export tests require a local stack.');
@@ -47,6 +47,16 @@ test('Director assigns a season division and exports a multirole servant once', 
     seasonId = inserted.rows[0]?.id;
     const director = await createAccount('Export director', ['director']);
     const servant = await createAccount('Export multirole servant', ['coach', 'program']);
+    const declined = await createAccount('Export non-serving coach', ['coach']);
+    const unregistered = await createAccount('Export unregistered coach', ['coach']);
+    await client.query(`insert into servant_registrations (
+      user_id, season_id, full_name, email, evaluation_status, is_serving, sessions, juniors_subteams,
+      phone, emergency_contact_name, emergency_contact_phone, gender, dob, home_address
+    ) select p.id, s.id, p.display_name, p.email, 'completed', p.email = $1,
+      case when p.email = $1 then array['juniors'] else array[]::text[] end,
+      case when p.email = $1 then array['coaches'] else array[]::text[] end,
+      '555-0100', 'Test contact', '555-0101', 'male', '1990-01-01', 'Test address'
+    from profiles p cross join seasons s where s.is_current and p.email in ($1, $2)`, [servant, declined]);
     await signIn(director);
     await page.goto('/more');
     await page.getByRole('link', { name: 'Servant profiles' }).click();
@@ -71,6 +81,8 @@ test('Director assigns a season division and exports a multirole servant once', 
     expect(data.filter(row => row.Email === servant)).toEqual([expect.objectContaining({
       Name: 'Export multirole servant', Roles: 'Coach, Program Team', Division: 'Ambassadors',
     })]);
+    expect(data.map(row => row.Email)).not.toContain(declined);
+    expect(data.map(row => row.Email)).not.toContain(unregistered);
 
     for (const [name, button] of [
       ['Kids registration data', 'Download CSV'],

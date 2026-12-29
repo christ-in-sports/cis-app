@@ -17,7 +17,7 @@ import { loadAttendanceSummary } from '../../attendance/summary/export-data';
 import SummaryClient from '../../attendance/summary/summary-client';
 import { loadTemplateWorkbook } from '../../sports/templates/template-data';
 import { Workbook } from '../../sports/templates/workbook';
-import { currentServantSeason, loadServantProfiles } from '../servant-profiles/data';
+import { currentServantSeason, loadServingServantProfiles } from '../servant-profiles/data';
 import { exportOptions } from './options';
 import { RolesExport } from './roles-export';
 
@@ -47,7 +47,7 @@ export default async function ExportsPage({ searchParams }: {
     }
     case 'roles': {
       const season = await currentServantSeason(supabase);
-      controls = season ? <RolesExport people={await loadServantProfiles(supabase, season.id)} season={season.name} />
+      controls = season ? <RolesExport people={await loadServingServantProfiles(supabase, season.id)} season={season.name} />
         : <p>No current season.</p>;
       break;
     }

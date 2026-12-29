@@ -26,7 +26,7 @@ export function RolesExport({ people, season }: { people: readonly ServantProfil
   return <>
     <fieldset className="rounded-cis-chip border border-cis-rule p-3">
       <legend className="px-1 font-bold">Filter by serving role</legend>
-      <p className="text-cis-sm text-cis-ink-muted">Select any roles to include. Leave all unchecked to export every servant. Each row lists all roles held by that servant.</p>
+      <p className="text-cis-sm text-cis-ink-muted">This export includes servants who marked themselves as serving for {season}. Leave all roles unchecked to include every eligible servant. Each row lists all serving roles they hold.</p>
       <div className="mt-2 grid gap-x-4 sm:grid-cols-2">
         {SERVING_ROLES.map(role => (
           <TickRow key={role} disabled={!ready} checked={selected.includes(role)} onChange={checked => setSelected(previous =>

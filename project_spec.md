@@ -295,7 +295,7 @@ More → Exports collects the existing roster, attendance and schedule exports. 
 
 Servant profiles show the current season's actual serving roles and assigned division. The profile reads role grants from `user_roles` and the division from `servant_season_assignments`, keyed by season and account. Only a Director assigns Juniors or Ambassadors. No assignment is shown as Unassigned. Servants can read their own current-season profile. Registration responses continue to record preferences.
 
-The Director's servant-role CSV matches any selected serving role and lists all of the person's serving roles in one row. It sorts by role list, then Juniors, Ambassadors and Unassigned, then name. With no selection it includes everyone who holds a serving role.
+The Director's servant-role CSV includes accounts with a serving role and a current-season registration marked as serving. It matches any selected serving role and lists all of the person's serving roles in one row. It sorts by role list, then Juniors, Ambassadors and Unassigned, then name.
 
 ### Servant attendance
 
