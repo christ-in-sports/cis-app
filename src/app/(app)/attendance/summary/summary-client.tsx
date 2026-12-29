@@ -12,7 +12,7 @@ import { type SummaryRow } from '@/lib/attendance';
 import { AttendanceSheet } from '../parts';
 import { LiveAttendance } from '../live';
 
-export default function SummaryClient({ archived, rows, canManage }: { archived: boolean; rows: SummaryRow[]; canManage: boolean }) {
+export default function SummaryClient({ archived, rows, canManage, exportOnly = false }: { archived: boolean; rows: SummaryRow[]; canManage: boolean; exportOnly?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const [search, setSearch] = useState('');
@@ -22,29 +22,39 @@ export default function SummaryClient({ archived, rows, canManage }: { archived:
     .sort((a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name));
   const change = (key: string, value: string) => {
     const next = new URLSearchParams(params.toString()); next.set(key, value);
-    router.replace(`/attendance/summary?${next}`);
+    router.replace(`${exportOnly ? '/more/exports' : '/attendance/summary'}?${next}`, { scroll: false });
   };
+  const filters = <>
+    {!exportOnly && canManage && <Link className={secondaryButtonClasses} href={`/attendance/awards${archived ? '?view=archive' : ''}`}>Attendance awards</Link>}
+    <Field label="Attendance">{(props) => <SelectInput {...props} value={archived ? 'archive' : 'current'} onChange={(e) => change('view', e.target.value)}>
+      <option value="current">Current attendance</option><option value="archive">Archived attendance</option>
+    </SelectInput>}</Field>
+    <Field label="Team">{(props) => <SelectInput {...props} value={team} onChange={(e) => change('team', e.target.value)}>
+      <option value="all">All accessible teams</option><option value="none">No team</option>{teams.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+    </SelectInput>}</Field>
+    <Field label="Search kids">{(props) => <TextInput {...props} type="search" value={search} onChange={(e) => setSearch(e.target.value)} />}</Field>
+    <p className="text-cis-sm text-cis-ink-muted">Present includes late arrivals. Percent uses marked days, including excused absences; unmarked days are excluded.</p>
+    {archived && <p className="text-cis-sm text-cis-ink-muted">Team names come from each kid’s most recent included attendance day.</p>}
+  </>;
+  const exportButton = <SecondaryButton disabled={!shown.length} onClick={() => {
+      const csv = Papa.unparse(shown.map((row) => ({ First: row.first_name, Last: row.last_name, Grade: row.grade, Division: row.division, Team: row.team_name ?? '', Present: row.attended, Late: row.late, Absent: row.absent, Excused: row.excused, Unmarked: row.unmarked, Days: row.eligible, Percent: row.pct })), { escapeFormulae: true });
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      const a = document.createElement('a'); a.href = url; a.download = `attendance-${archived ? 'archive' : 'current'}.csv`; a.click(); URL.revokeObjectURL(url);
+    }}>Export CSV</SecondaryButton>;
+  if (exportOnly) return <>
+    {filters}
+    <p role="status" className="text-cis-sm">{shown.length} records to export.</p>
+    {exportButton}
+  </>;
+
   return <>
     <LiveAttendance />
     <BoardHeader title="Attendance summary" />
     <AttendanceSheet>
-      {canManage && <Link className={secondaryButtonClasses} href={`/attendance/awards${archived ? '?view=archive' : ''}`}>Attendance awards</Link>}
-      <Field label="Attendance">{(props) => <SelectInput {...props} value={archived ? 'archive' : 'current'} onChange={(e) => change('view', e.target.value)}>
-        <option value="current">Current attendance</option><option value="archive">Archived attendance</option>
-      </SelectInput>}</Field>
-      <Field label="Team">{(props) => <SelectInput {...props} value={team} onChange={(e) => change('team', e.target.value)}>
-        <option value="all">All accessible teams</option><option value="none">No team</option>{teams.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-      </SelectInput>}</Field>
-      <Field label="Search kids">{(props) => <TextInput {...props} type="search" value={search} onChange={(e) => setSearch(e.target.value)} />}</Field>
-      <p className="text-cis-sm text-cis-ink-muted">Present includes late arrivals. Percent uses marked days, including excused absences; unmarked days are excluded.</p>
-      {archived && <p className="text-cis-sm text-cis-ink-muted">Team names come from each kid’s most recent included attendance day.</p>}
+      {filters}
     </AttendanceSheet>
     <AttendanceSheet>
-      <SecondaryButton disabled={!shown.length} onClick={() => {
-        const csv = Papa.unparse(shown.map((row) => ({ First: row.first_name, Last: row.last_name, Grade: row.grade, Division: row.division, Team: row.team_name ?? '', Present: row.attended, Late: row.late, Absent: row.absent, Excused: row.excused, Unmarked: row.unmarked, Days: row.eligible, Percent: row.pct })), { escapeFormulae: true });
-        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-        const a = document.createElement('a'); a.href = url; a.download = `attendance-${archived ? 'archive' : 'current'}.csv`; a.click(); URL.revokeObjectURL(url);
-      }}>Export CSV</SecondaryButton>
+      {exportButton}
       {!shown.length ? <p>No registrations match this view.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-cis-sm">
         <caption className="sr-only">Attendance by registered kid</caption>
         <thead className="border-b-4 border-cis-ink"><tr>{['Kid', 'Present', 'Marked', 'Unmarked', 'Percent'].map((label) => <th key={label} scope="col" className="px-2 py-3">{label}</th>)}</tr></thead>

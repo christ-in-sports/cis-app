@@ -21,13 +21,14 @@
  * keeps them here until the next visit, then lists them under Servants.
  */
 
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { BoardHeader } from '@/components/cis/board-shell';
 import { FieldError, TextInput, TickRow } from '@/components/cis/form';
 import { RegistrationColumn } from '@/components/cis/registration-frame';
 import { Sheet, SheetRule } from '@/components/cis/sheet';
 import { ASSIGNABLE_ROLES, ROLE_LABELS, type AppRole, type AssignableRole } from '@/lib/auth/app-roles';
+import { useHydrated } from '@/lib/use-hydrated';
 import { grantRole, revokeRole } from './actions';
 import type { RolesView } from './people';
 
@@ -40,17 +41,6 @@ export interface PersonRoles {
 
 const byName = (a: PersonRoles, b: PersonRoles) =>
   (a.name ?? a.email ?? '').localeCompare(b.name ?? b.email ?? '');
-
-const noSubscription = () => () => {};
-
-/** False on the server and during hydration, true once the client has taken over. */
-function useHydrated(): boolean {
-  return useSyncExternalStore(
-    noSubscription,
-    () => true,
-    () => false,
-  );
-}
 
 export default function RolesClient({
   view = 'servants',

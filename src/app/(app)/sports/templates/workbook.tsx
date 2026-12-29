@@ -21,10 +21,10 @@ const cell = 'min-h-11 w-full bg-transparent px-1 text-center focus:bg-cis-paper
 const border = 'border border-cis-rule';
 const link = 'min-h-11 px-2 font-bold underline disabled:opacity-50';
 
-export function Workbook({ saved, edit, initial, teams, draws }: {
+export function Workbook({ saved, edit, initial, teams, draws, exportOnly = false }: {
   draws: TemplateDraw[];
   teams: { id: string; name: string; division: string; color?: string | null }[];
-  saved: Saved[]; edit: boolean; initial: Division }) {
+  saved: Saved[]; edit: boolean; initial: Division; exportOnly?: boolean }) {
   const [group, setGroup] = useState(initial);
   const [formats, setFormats] = useState<Record<Division, Partial<Record<string, PlayoffFormat>>>>({
     juniors: {}, ambassadors: {},
@@ -121,11 +121,7 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
     rows.splice(i, 0, activity(minutes, Math.min(minutes + 20, 1439), ''));
     change({ rows });
   }
-  return <fieldset disabled={pending} className="mx-3.5 min-w-0 space-y-3.5">
-    <Sheet className="space-y-3 p-4">
-      <p className="text-cis-sm text-cis-ink-muted">{edit
-        ? 'Choose a week and save changes to share its schedule with staff.'
-        : 'Directors and Program can save changes to the weekly schedules.'}</p>
+  const choices = <>
       <div className="grid grid-cols-2 gap-2">
         {divisions.map(d => <SecondaryButton key={d} aria-pressed={group === d}
           className={group === d ? 'bg-cis-action text-cis-ink-on-action hover:bg-cis-action-hover' : ''}
@@ -142,6 +138,32 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
           <option value="standard">Normal · requires two courts</option>
         </SelectInput>}
       </Field>}
+  </>;
+  const weekPicker = (
+      <Field label="Week">{props => <SelectInput {...props} value={index} onChange={e => go(Number(e.target.value))}>
+        {weeks.map(({ plan: p }, i) => <option key={i} value={i}>{seasonWeekNumber(i) ?? 'Off'} · {formatShortDate(p.date)}{p.sport === 'Off' ? '' : ` · ${p.sport}`}</option>)}
+      </SelectInput>}</Field>
+  );
+  const weekDownloads = (
+        <div className="flex flex-wrap gap-2">
+          <SecondaryButton onClick={() => exportCsv(true)}>Export week CSV</SecondaryButton>
+          <ScreenshotView teamColors={teamColors} plan={display} division={group} week={weekNumber} />
+        </div>
+  );
+  if (exportOnly) return <>
+    {choices}
+    {weekPicker}
+    {remaining > 0 && <p>{sport} has {plural(remaining, 'game')} to schedule beyond its template Sundays.</p>}
+    <SecondaryButton onClick={() => exportCsv(false)}>Export season CSV</SecondaryButton>
+    {weekDownloads}
+  </>;
+
+  return <fieldset disabled={pending} className="mx-3.5 min-w-0 space-y-3.5">
+    <Sheet className="space-y-3 p-4">
+      <p className="text-cis-sm text-cis-ink-muted">{edit
+        ? 'Choose a week and save changes to share its schedule with staff.'
+        : 'Directors and Program can save changes to the weekly schedules.'}</p>
+      {choices}
       {remaining > 0 && <p className="text-cis-sm text-cis-ink-muted">
         {sport} has {plural(remaining, 'game')} to schedule beyond its template Sundays.
       </p>}
@@ -167,9 +189,7 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
           </tr>)}</tbody>
         </table>
       </details>
-      <Field label="Week">{props => <SelectInput {...props} value={index} onChange={e => go(Number(e.target.value))}>
-        {weeks.map(({ plan: p }, i) => <option key={i} value={i}>{seasonWeekNumber(i) ?? 'Off'} · {formatShortDate(p.date)}{p.sport === 'Off' ? '' : ` · ${p.sport}`}</option>)}
-      </SelectInput>}</Field>
+      {weekPicker}
       <div className="flex justify-between">
         <button className={link} disabled={previousWeek === -1} onClick={() => go(previousWeek)}>Previous week</button>
         <button className={link} disabled={nextWeek === -1} onClick={() => go(nextWeek)}>Next week</button>
@@ -178,10 +198,7 @@ export function Workbook({ saved, edit, initial, teams, draws }: {
     <Sheet className="space-y-3 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SheetHeading>{DIVISION_NAME[group]} · {weekTitle}</SheetHeading>
-        <div className="flex flex-wrap gap-2">
-          <SecondaryButton onClick={() => exportCsv(true)}>Export week CSV</SecondaryButton>
-          <ScreenshotView teamColors={teamColors} plan={display} division={group} week={weekNumber} />
-        </div>
+        {weekDownloads}
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Date">{props => <TextInput {...props} type="date" readOnly={!edit} value={plan.date} onChange={e => change({ date: e.target.value })} />}</Field>

@@ -85,10 +85,12 @@ export default function ServantsClient({
   seasonName,
   rows,
   loadFailed,
+  exportOnly = false,
 }: {
   seasonName: string;
   rows: ServantListRow[];
   loadFailed: boolean;
+  exportOnly?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [show, setShow] = useState<Show>('all');
@@ -121,6 +123,35 @@ export default function ServantsClient({
     URL.revokeObjectURL(url);
   };
 
+  const filters = <>
+    <TextInput
+      type="search"
+      aria-label="Search servants"
+      placeholder="Search name or email…"
+      value={search}
+      onChange={(e) => setSearch(e.target.value)}
+    />
+    <ChoiceGroup
+      name="show"
+      legend="Show"
+      choices={[
+        { value: 'all', label: 'Everyone' },
+        { value: 'serving', label: 'Serving' },
+        { value: 'not-serving', label: 'Not serving' },
+      ]}
+      value={show}
+      onChange={setShow}
+    />
+  </>;
+  const exportButton = <SecondaryButton block onClick={exportCsv} disabled={loadFailed || filtered.length === 0}>
+    Export CSV
+  </SecondaryButton>;
+  if (exportOnly) return <>
+    {filters}
+    <p role="status">{loadFailed ? 'Could not load registrations.' : `${filtered.length} registrations to export.`}</p>
+    {exportButton}
+  </>;
+
   return (
     <>
       <BoardHeader kicker="Director" title="Servants" meta={seasonName} />
@@ -129,24 +160,7 @@ export default function ServantsClient({
           <p className="m-0 text-cis-sm font-semibold text-cis-ink-muted">
             {rows.length} registered · {serving} serving · {rows.length - serving} not serving
           </p>
-          <TextInput
-            type="search"
-            aria-label="Search servants"
-            placeholder="Search name or email…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <ChoiceGroup
-            name="show"
-            legend="Show"
-            choices={[
-              { value: 'all', label: 'Everyone' },
-              { value: 'serving', label: 'Serving' },
-              { value: 'not-serving', label: 'Not serving' },
-            ]}
-            value={show}
-            onChange={setShow}
-          />
+          {filters}
         </Sheet>
 
         {loadFailed ? (
@@ -281,9 +295,7 @@ export default function ServantsClient({
           </Sheet>
         )}
 
-        <SecondaryButton block onClick={exportCsv} disabled={filtered.length === 0}>
-          Export CSV
-        </SecondaryButton>
+        {exportButton}
       </RegistrationColumn>
     </>
   );

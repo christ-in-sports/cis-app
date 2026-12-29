@@ -13,15 +13,10 @@ import { BoardHeader } from '@/components/cis/board-shell';
 import { RegistrationColumn } from '@/components/cis/registration-frame';
 import { Sheet, SheetHeading } from '@/components/cis/sheet';
 import { checkRole } from '@/lib/auth/roles';
-import type { ServantListRow } from '@/lib/registration/servant-list';
+import { loadServantRegistrations } from './registration-data';
 import ServantsClient from './servants-client';
 
 export const dynamic = 'force-dynamic';
-
-const COLUMNS =
-  'id, full_name, email, phone, evaluation_status, is_serving, sessions, juniors_subteams, ' +
-  'ambassadors_subteams, juniors_other, ambassadors_other, notes, dates_missing, gender, dob, ' +
-  'home_address, emergency_contact_name, emergency_contact_phone, created_at, updated_at';
 
 export default async function ServantsPage() {
   const { supabase, userId, hasRole } = await checkRole('director');
@@ -52,22 +47,6 @@ export default async function ServantsPage() {
     );
   }
 
-  const { data, error } = await supabase
-    .from('servant_registrations')
-    .select(COLUMNS)
-    .eq('season_id', season.id)
-    .order('full_name');
-
-  if (error) {
-    // Never log row data: it holds DOBs, addresses and emergency contacts.
-    console.error('loading servant registrations failed:', error.code);
-  }
-
-  return (
-    <ServantsClient
-      seasonName={season.name}
-      rows={(data ?? []) as unknown as ServantListRow[]}
-      loadFailed={Boolean(error)}
-    />
-  );
+  const registrations = await loadServantRegistrations(supabase, season.id);
+  return <ServantsClient seasonName={season.name} {...registrations} />;
 }

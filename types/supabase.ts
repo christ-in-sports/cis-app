@@ -1126,6 +1126,15 @@ export type Database = {
           },
         ]
       }
+      servant_season_assignments: {
+        Row: { season_id: string; user_id: string; division: string | null }
+        Insert: { season_id: string; user_id: string; division?: string | null }
+        Update: { season_id?: string; user_id?: string; division?: string | null }
+        Relationships: [
+          { foreignKeyName: "servant_season_assignments_season_id_fkey"; columns: ["season_id"]; isOneToOne: false; referencedRelation: "seasons"; referencedColumns: ["id"] },
+          { foreignKeyName: "servant_season_assignments_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ]
+      }
       user_roles: {
         Row: {
           granted_at: string

@@ -35,6 +35,7 @@ export default async function MorePage() {
         {isServant && (
           <MenuSheet heading="You">
             <MenuRow href="/sports/templates" title="Season templates" icon="sports" />
+            <MenuRow href="/more/servant-profiles" title={roles.has('director') ? 'Servant profiles' : 'My serving profile'} icon="roles" />
             <MenuRow href={SERVANT_REGISTRATION_PATH} title="My registration" icon="user" />
           </MenuSheet>
         )}
