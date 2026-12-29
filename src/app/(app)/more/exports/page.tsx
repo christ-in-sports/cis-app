@@ -6,7 +6,6 @@ import { RegistrationColumn } from '@/components/cis/registration-frame';
 import { Sheet, SheetHeading } from '@/components/cis/sheet';
 import { getMyRoles } from '@/lib/auth/roles';
 import { formatDay } from '@/lib/competition/labels';
-import { cn } from '@/lib/utils';
 import { RosterExport } from '../../(registration)/registrations/roster-export';
 import { loadRoster } from '../../(registration)/registrations/roster-data';
 import { loadServantRegistrations } from '../../(registration)/servants/registration-data';
@@ -19,6 +18,7 @@ import { loadTemplateWorkbook } from '../../sports/templates/template-data';
 import { Workbook } from '../../sports/templates/workbook';
 import { currentServantSeason, loadServingServantProfiles } from '../servant-profiles/data';
 import { exportOptions } from './options';
+import { ExportPicker } from './export-picker';
 import { RolesExport } from './roles-export';
 
 export default async function ExportsPage({ searchParams }: {
@@ -90,18 +90,7 @@ export default async function ExportsPage({ searchParams }: {
     <BoardHeader title="Exports" />
     <RegistrationColumn>
       <Sheet className="p-4">
-        <SheetHeading>Choose an export</SheetHeading>
-        <nav aria-label="Export options" className="mt-3">
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {options.map(option => <li key={option.id}>
-              <Link href={`/more/exports?kind=${option.id}`} aria-current={option === selected ? 'page' : undefined}
-                className={cn('flex min-h-11 items-center rounded-cis-chip border-2 border-cis-action px-3 py-2 font-bold',
-                  option === selected && 'bg-cis-action text-cis-ink-on-action')}>
-                {option.name}
-              </Link>
-            </li>)}
-          </ul>
-        </nav>
+        <ExportPicker options={options.map(({ id, name, group }) => ({ id, name, group }))} selected={selected?.id ?? ''} />
       </Sheet>
       {selected && <Sheet className="space-y-3 p-4">
         <SheetHeading>{selected.name}</SheetHeading>
