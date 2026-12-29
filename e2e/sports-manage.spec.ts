@@ -285,7 +285,7 @@ test('generating the one-court Basketball bracket schedules the template and res
          values ($1, 'juniors', 'handball', 'league', 'round_robin', 'league') returning id
        )
        insert into games (sport_block_id, stage, round, label, home_team_id, away_team_id, scheduled_date, scheduled_time, court)
-       select b.id, 'league', 1, 'Round 1', h.id, a.id, '2027-01-31', '12:45', 1
+       select b.id, 'league', 1, 'Round 1', h.id, a.id, '2027-01-03', '14:20', 1
        from junior_block b
        join ministry_teams h on h.season_id = $1 and h.name = $2
        join ministry_teams a on a.season_id = $1 and a.name = $3`,
@@ -307,13 +307,13 @@ test('generating the one-court Basketball bracket schedules the template and res
   await expect(page.getByRole('status')).toContainText('12 games scheduled from the template');
   const opening = await withDb(client => client.query(
     `select t.name from games g join ministry_teams t on t.id = g.home_team_id
-     where g.sport_block_id = $1 and g.scheduled_date = '2027-01-31' and g.scheduled_time = '12:45' and g.court = 1`,
+     where g.sport_block_id = $1 and g.scheduled_date = '2027-01-03' and g.scheduled_time = '14:20' and g.court = 1`,
     [blockId],
   ));
   expect(opening.rowCount).toBe(1);
   await page.goto('/sports/templates?division=ambassadors');
-  await page.getByLabel('Week', { exact: true }).selectOption('4');
-  const home = page.getByLabel('Row 3 Court 1 home');
+  await page.getByLabel('Basketball schedule').selectOption('rainy');
+  const home = page.getByLabel('Row 4 Full court home');
   await expect(home).toHaveValue(opening.rows[0].name);
   await page.getByText('Court settings and templates').click();
   page.once('dialog', dialog => dialog.accept());
@@ -328,6 +328,6 @@ test('generating the one-court Basketball bracket schedules the template and res
   await page.getByRole('button', { name: 'Reset block' }).click();
   await expect(page.getByRole('button', { name: 'Generate bracket' })).toBeVisible();
   await page.goto('/sports/templates?division=ambassadors');
-  await page.getByLabel('Week', { exact: true }).selectOption('4');
+  await page.getByLabel('Basketball schedule').selectOption('rainy');
   await expect(home).toHaveValue('Team 1');
 });

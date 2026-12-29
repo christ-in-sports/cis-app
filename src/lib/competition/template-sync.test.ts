@@ -81,7 +81,7 @@ it('fills rainy Basketball from the full bracket and carries winners into later 
   const games = bracketToRpc(generateBracket({ seeds, shape: 'full' })).map(fixture);
   const draw = templateDraw({ sport: 'basketball', division: 'ambassadors', format: 'knockout', league_structure: null }, games)!;
   expect(templateSchedule(draw, new Map(), windowDates, [])).toHaveLength(12);
-  const plan = seasonPlan('ambassadors').weeks[6];
+  const plan = seasonPlan('ambassadors', {}, 'rainy').weeks[2];
   const final = games.find(g => g.label === 'Final')!;
   final.home_team_id = seeds[0];
   expect(showFixtures(plan, draw, new Map([[seeds[0], 'Falcons']])).rows.at(-2)?.teams[0]).toBe('Falcons');
@@ -89,7 +89,7 @@ it('fills rainy Basketball from the full bracket and carries winners into later 
 
 it('does not apply the rainy Basketball override to the normal fixture rotation', () => {
   const { draw } = setup('ambassadors', 'basketball');
-  const saved = new Map([[5, seasonPlan('ambassadors').weeks[4]]]);
+  const saved = new Map([[1, seasonPlan('ambassadors', {}, 'rainy').weeks[0]]]);
   expect(templateSchedule(draw, saved, windowDates, [])).toEqual(templateSchedule(draw, new Map(), windowDates, []));
 });
 
@@ -100,9 +100,9 @@ it('respects a manual court swap and skips an occupied time window on retry', ()
   const game = draw.games.find(g => g.id === second.game_id)!;
   Object.assign(game, first);
   const displayed = showFixtures(weeks[0], draw, names);
-  expect(displayed.rows[2].teams[0]).toBe(names.get(game.home_team_id!));
-  expect(displayed.rows[2].matchLabels?.[0]).toBe('League');
-  const occupied = [{ ...first, scheduled_time: '12:45:00', minutes: 20 }];
+  expect(displayed.rows[3].teams[0]).toBe(names.get(game.home_team_id!));
+  expect(displayed.rows[3].matchLabels?.[0]).toBe('League');
+  const occupied = [{ ...first, scheduled_time: '12:50:00', minutes: 20 }];
   const retry = templateSchedule(draw, new Map(), windowDates, occupied);
   expect(retry.map(item => item.game_id)).not.toContain(first.game_id);
   expect(retry.map(item => item.game_id)).not.toContain(second.game_id);
@@ -114,16 +114,22 @@ it('leaves a mismatched roster and the older grouped rotation to the manual sche
   expect(templateDraw({ ...block, league_structure: 'groups' }, games)).toBeNull();
 });
 
-it('uses the revised dates when a saved Ambassadors Basketball plan has two courts', () => {
-  const plan = seasonPlan('ambassadors').weeks[4];
-  const saved = { ...plan, templateVersion: 9, courts: ['Court 1', 'Court 2'] };
-  expect(effectiveWeek('ambassadors', plan, saved)).toBe(plan);
-  const revised = { ...plan, templateVersion: 9, location: 'Gym' };
-  expect(effectiveWeek('ambassadors', plan, revised)).toBe(revised);
-  const volleyball = seasonPlan('ambassadors').weeks[0];
-  expect(effectiveWeek('ambassadors', volleyball, { ...saved, date: volleyball.date })).toBe(volleyball);
-  expect(effectiveWeek('ambassadors', volleyball, { ...volleyball, templateVersion: 10 })).toBe(volleyball);
-  const juniorBasketball = seasonPlan('juniors').weeks[4];
-  const introductions = seasonPlan('juniors').weeks[0].rows[2];
-  expect(effectiveWeek('juniors', juniorBasketball, { ...juniorBasketball, templateVersion: 9, rows: [introductions] })).toBe(juniorBasketball);
+it('uses the current calendar for old opening weeks and keeps unaffected saved plans', () => {
+  const basketball = seasonPlan('ambassadors').weeks[0];
+  const earlier = { ...basketball, templateVersion: 12, sport: 'Volleyball', courts: ['Court 1'] };
+  expect(effectiveWeek('ambassadors', basketball, earlier)).toBe(basketball);
+  const volleyball = seasonPlan('juniors').weeks[3];
+  expect(effectiveWeek('juniors', volleyball, { ...volleyball, templateVersion: 12, location: 'Gym' })).toBe(volleyball);
+  const soccer = seasonPlan('juniors').weeks[8];
+  const saved = { ...soccer, templateVersion: 12, location: 'Saved field' };
+  expect(effectiveWeek('juniors', soccer, saved)).toBe(saved);
+});
+
+it('skips an Ambassadors full-court playoff if the second half is occupied', () => {
+  const { draw } = setup('ambassadors', 'basketball');
+  const items = templateSchedule(draw, new Map(), windowDates, []);
+  const final = draw.games.find(game => game.label === 'Final')!;
+  const finalSlot = items.find(item => item.game_id === final.id)!;
+  const retry = templateSchedule(draw, new Map(), windowDates, [{ ...finalSlot, court: 2, minutes: 15 }]);
+  expect(retry).toEqual(items.filter(item => item.game_id !== final.id));
 });

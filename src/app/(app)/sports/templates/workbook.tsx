@@ -7,7 +7,7 @@ import { PrimaryButton, SecondaryButton } from '@/components/cis/button';
 import { PlayoffFormatSelect } from '@/components/cis/playoff-format-select';
 import type { PlayoffFormat } from '@/lib/competition/bracket';
 import { DIVISION_NAME, formatShortDate, formatClockMeridiem, plural } from '@/lib/competition/labels';
-import { isAmbassadorsBasketball, seasonPlan, seasonWeekNumber, sheet, activity, templateTeamCount, type Division, type SheetData, type Slot } from '@/lib/season-template';
+import { FULL_COURT, isAmbassadorsBasketball, seasonPlan, seasonWeekNumber, sheet, activity, templateTeamCount, type Division, type SheetData, type Slot } from '@/lib/season-template';
 import type { AmbassadorsBasketballPlan } from '@/lib/ambassadors-season';
 import { effectiveWeek, showFixtures, type TemplateDraw } from '@/lib/competition/template-sync';
 import { scheduleCsv } from '@/lib/season-template-export';
@@ -29,7 +29,7 @@ export function Workbook({ saved, edit, initial, teams, draws, exportOnly = fals
   const [formats, setFormats] = useState<Record<Division, Partial<Record<string, PlayoffFormat>>>>({
     juniors: {}, ambassadors: {},
   });
-  const [basketball, setBasketball] = useState<AmbassadorsBasketballPlan>('rainy');
+  const [basketball, setBasketball] = useState<AmbassadorsBasketballPlan>('standard');
   const [index, setIndex] = useState(0);
   const [emptyGame, setEmptyGame] = useState(-1);
   const [options, setOptions] = useState(-1);
@@ -134,8 +134,8 @@ export function Workbook({ saved, edit, initial, teams, draws, exportOnly = fals
         {props => <SelectInput {...props} value={basketball} onChange={event => {
           if (go(index)) setBasketball(event.target.value === 'standard' ? 'standard' : 'rainy');
         }}>
-          <option value="rainy">Rainy day · one court</option>
-          <option value="standard">Normal · requires two courts</option>
+          <option value="rainy">Rainy day · full-court bracket</option>
+          <option value="standard">Normal · half-court league, full-court playoffs</option>
         </SelectInput>}
       </Field>}
   </>;
@@ -262,10 +262,10 @@ export function Workbook({ saved, edit, initial, teams, draws, exportOnly = fals
                 {edit ? <input className={cell} type="time" aria-label={label + key} data-col={key} value={row[key]} onChange={e => rowChange(i, { [key]: e.target.value })} /> : formatClockMeridiem(row[key])}
               </td>)}
               <td className={border + ' px-1 py-1 text-cis-xs font-bold'}>
-                {game && <MatchLabels courts={plan.courts} labels={display.rows[i].matchLabels} />}
+                {game && <MatchLabels courts={plan.courts} labels={display.rows[i].matchLabels} fullCourt={row.fullCourt} />}
               </td>
-              {game ? display.rows[i].teams.slice(0, two ? 4 : 2).map((team,k) => <td key={k} className={border}>
-                {edit ? <input className={cell} data-col={k} list="team-options" aria-label={label + plan.courts[Math.floor(k/2)] + (k%2 ? ' away' : ' home')} value={team} readOnly={team !== row.teams[k]}
+              {game ? display.rows[i].teams.slice(0, two && !row.fullCourt ? 4 : 2).map((team,k) => <td key={k} className={border} colSpan={row.fullCourt && two ? 2 : 1}>
+                {edit ? <input className={cell} data-col={k} list="team-options" aria-label={label + (row.fullCourt ? FULL_COURT : plan.courts[Math.floor(k/2)]) + (k%2 ? ' away' : ' home')} value={team} readOnly={team !== row.teams[k]}
                   onFocus={e => e.target.select()} onChange={e => {
                     const teams: Slot['teams'] = [...row.teams]; teams[k] = e.target.value; setEmptyGame(i); rowChange(i, { teams });
                   }} /> : <TeamName name={team} color={teamColors[team.trim().toLowerCase()]} />}
@@ -283,7 +283,7 @@ export function Workbook({ saved, edit, initial, teams, draws, exportOnly = fals
           <button className={link} onClick={() => { insert(options + 1); setOptions(-1); }}>Insert below</button>
           <button className={link} onClick={() => {
             rowChange(options, plan.rows[options].teams.some(Boolean)
-              ? { activity: 'Activity', teams: ['','','',''], matchLabels: undefined }
+              ? { activity: 'Activity', teams: ['','','',''], matchLabels: undefined, fullCourt: undefined }
               : { activity: '', teams: ['Team 1','Team 2','',''] });
             setOptions(-1);
           }}>{plan.rows[options].teams.some(Boolean) ? 'Make activity' : 'Make game'}</button>

@@ -2,6 +2,7 @@ export type SessionGame = {
   minutes: number;
   teams: [string, string, string, string];
   matchLabels: [string, string];
+  fullCourt?: boolean;
 };
 
 export type SessionActivity = { minutes: number; activity: string };
@@ -65,11 +66,20 @@ const rainyBasketball: readonly SessionBlock[][] = [
 export type AmbassadorsBasketballPlan = 'standard' | 'rainy';
 export const AMBASSADORS_VOLLEYBALL_MINUTES = 15;
 
-export function ambassadorsSession(sport: string, week: number, basketball: AmbassadorsBasketballPlan) {
-  const rainy = sport === 'Basketball' && basketball === 'rainy';
-  const twoAreas = !rainy && ['Basketball', 'Dodgeball', 'Frisbee'].includes(sport);
+export function ambassadorsBasketballLeague(week: number, minutes: number): SessionBlock[] {
+  const rounds = twoAreaSessions.flatMap(day => day.filter(block => 'matchLabels' in block && block.matchLabels[0].endsWith(' league')));
+  return rounds.slice(week * 3, (week + 1) * 3).map(block => ({ ...block, minutes }));
+}
+
+export function ambassadorsRainyBasketball(week: number): SessionBlock[] {
+  const bracket = rainyBasketball.flat();
+  return (week === 0 ? bracket.slice(0, 3) : bracket.slice(3)).map(block => ({ ...block, fullCourt: true }));
+}
+
+export function ambassadorsSession(sport: string, week: number) {
+  const twoAreas = ['Dodgeball', 'Frisbee'].includes(sport);
   const venue = ['Soccer', 'Frisbee'].includes(sport) ? 'Field' : 'Court';
-  const blocks = (rainy ? rainyBasketball : twoAreas ? twoAreaSessions : oneAreaSessions)[week] ?? [];
+  const blocks = (twoAreas ? twoAreaSessions : oneAreaSessions)[week] ?? [];
   // Move the fifth opening game to the second Sunday to fit team introductions.
   const volleyball = week === 0 ? blocks.slice(0, 4)
     : week === 1 ? [...oneAreaSessions[0].slice(4), ...blocks] : blocks;

@@ -21,6 +21,7 @@ export function effectiveWeek(division: BlockRecord['division'], base: SheetData
   if (!saved) return base;
   const version = saved.templateVersion ?? 0;
   if (version < (base.templateVersion ?? TEMPLATE_VERSION)) {
+    if (base.templateVersion === TEMPLATE_VERSION) return base;
     if (saved.sport !== base.sport || saved.date !== base.date) return base;
     if (division === 'juniors' && (base.sport !== 'Volleyball' || version < 11)) return base;
     if (division === 'ambassadors' && (version < 9 || base.sport === 'Volleyball' ||
@@ -137,6 +138,7 @@ export function showFixtures(plan: SheetData, draw: TemplateDraw | undefined, na
 type Reservation = Pick<Fixture, 'scheduled_date' | 'scheduled_time' | 'court'> & {
   id?: string;
   minutes?: number;
+  fullCourt?: boolean;
 };
 
 export function templateSchedule(draw: TemplateDraw, saved: Map<number, SheetData>,
@@ -166,7 +168,7 @@ export function templateSchedule(draw: TemplateDraw, saved: Map<number, SheetDat
     });
     if (waiting) continue;
     const taken = reservations.some(g => {
-      if (g.scheduled_date !== date || !g.scheduled_time || g.court !== court + 1) return false;
+      if (g.scheduled_date !== date || !g.scheduled_time || (!row.fullCourt && !g.fullCourt && g.court !== court + 1)) return false;
       const reservedStart = toMinutes(g.scheduled_time);
       const length = durations.get(g.id ?? '') ?? g.minutes ?? 1;
       return reservedStart < toMinutes(row.end) && reservedStart + length > toMinutes(row.start);
@@ -174,7 +176,7 @@ export function templateSchedule(draw: TemplateDraw, saved: Map<number, SheetDat
     if (taken) continue;
     const item = { game_id: game.id, scheduled_date: date, scheduled_time: row.start, court: court + 1 };
     items.push(item);
-    reservations.push({ ...item, id: game.id });
+    reservations.push({ ...item, id: game.id, fullCourt: row.fullCourt });
     assigned.set(game.id, start);
   }
   return items;
