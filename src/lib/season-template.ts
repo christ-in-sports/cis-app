@@ -130,7 +130,7 @@ const juniorLeague = [
   [3, 5, 4, 6], [1, 6, 2, 5], [3, 6, 4, 5], [1, 2],
 ];
 
-export const juniorRoundRobinSports = ['Basketball', 'Volleyball', 'Soccer', 'Frisbee', 'Chairball', 'Dodgeball'];
+export const juniorRoundRobinSports = ['Volleyball', 'Soccer', 'Frisbee', 'Chairball', 'Dodgeball'];
 
 export function juniorLeagueMinutes(sport: string) {
   return ['Basketball', 'Dodgeball'].includes(sport) ? 15 : gameMinutes;

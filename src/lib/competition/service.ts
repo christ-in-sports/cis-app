@@ -569,7 +569,7 @@ export function scheduleGameDay(db: Db, input: ScheduleGameDayInput) {
     // or scheduled elsewhere still shapes what the scheduler may do.
     const league = blockGames.filter((g) => g.stage === 'league');
     const playoffs = blockGames.filter((g) => g.stage !== 'league');
-    const twoSundays = usesTwoSundayRotation(block,
+    const twoSundays = block.sport !== 'basketball' && usesTwoSundayRotation(block,
       new Set(league.flatMap(g => [g.home_team_id, g.away_team_id])).size);
     const inOrder = twoSundays && (block.status === 'league' || playoffs.length === 3);
     let orderedGames = blockGames;

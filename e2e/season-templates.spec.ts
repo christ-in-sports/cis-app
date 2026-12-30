@@ -67,7 +67,7 @@ test('Program saves a week that a Director can reopen without changing the other
     await expect(view.getByText('Sunday, Jan 17, 2027')).toBeVisible();
     await expect(view.getByRole('columnheader', { name: 'Half court 2' })).toBeVisible();
     await expect(view.getByRole('columnheader', { name: 'Match' })).toBeVisible();
-    await expect(view.getByRole('cell', { name: /Half court 1.*League.*Half court 2.*League/ }).first()).toBeVisible();
+    await expect(view.getByRole('cell', { name: /Half court 1.*Group 1 league.*Half court 2.*Group 2 league/ }).first()).toBeVisible();
     await expect(view.getByText('Eagles vs Team 5')).toBeVisible();
     expect(await view.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     const save = view.getByRole('button', { name: 'Save image' });
