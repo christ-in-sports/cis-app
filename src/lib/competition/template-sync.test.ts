@@ -14,7 +14,7 @@ const fixture = (game: RpcGame): Fixture => ({
 
 function setup(division: Division, sport: string) {
   const ids = Array.from({ length: templateTeamCount[division] }, (_, i) => 'id' + i);
-  const leagueStructure = division === 'juniors' ? 'round_robin' : 'groups';
+  const leagueStructure = division === 'juniors' && sport !== 'basketball' ? 'round_robin' : 'groups';
   const league = generateLeague(ids, leagueStructure, seededRng(15), division === 'juniors');
   const bracket = generateBracket({ seeds: ids, shape: playoffShape(templateFormat(division, sport)) });
   const games = [...leagueToRpc(league.fixtures), ...bracketToRpc(bracket)].map(fixture);
@@ -99,10 +99,10 @@ it('respects a manual court swap and skips an occupied time window on retry', ()
   const [first, second] = items;
   const game = draw.games.find(g => g.id === second.game_id)!;
   Object.assign(game, first);
-  const displayed = showFixtures(weeks[0], draw, names);
-  expect(displayed.rows[3].teams[0]).toBe(names.get(game.home_team_id!));
-  expect(displayed.rows[3].matchLabels?.[0]).toBe('League');
-  const occupied = [{ ...first, scheduled_time: '12:50:00', minutes: 20 }];
+  const displayed = showFixtures(weeks[1], draw, names);
+  expect(displayed.rows[2].teams[0]).toBe(names.get(game.home_team_id!));
+  expect(displayed.rows[2].matchLabels?.[0]).toBe('Group 2 league');
+  const occupied = [{ ...first, scheduled_time: '12:45:00', minutes: 20 }];
   const retry = templateSchedule(draw, new Map(), windowDates, occupied);
   expect(retry.map(item => item.game_id)).not.toContain(first.game_id);
   expect(retry.map(item => item.game_id)).not.toContain(second.game_id);

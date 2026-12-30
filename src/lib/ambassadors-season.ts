@@ -68,12 +68,12 @@ export const AMBASSADORS_VOLLEYBALL_MINUTES = 15;
 
 export function ambassadorsBasketballLeague(week: number, minutes: number): SessionBlock[] {
   const rounds = twoAreaSessions.flatMap(day => day.filter(block => 'matchLabels' in block && block.matchLabels[0].endsWith(' league')));
-  return rounds.slice(week * 3, (week + 1) * 3).map(block => ({ ...block, minutes }));
+  return (week === 0 ? rounds.slice(0, 2) : rounds.slice(2)).map(block => ({ ...block, minutes }));
 }
 
 export function ambassadorsRainyBasketball(week: number): SessionBlock[] {
   const bracket = rainyBasketball.flat();
-  return (week === 0 ? bracket.slice(0, 3) : bracket.slice(3)).map(block => ({ ...block, fullCourt: true }));
+  return (week === 0 ? bracket.slice(0, 2) : bracket.slice(2)).map(block => ({ ...block, fullCourt: true }));
 }
 
 export function ambassadorsSession(sport: string, week: number) {

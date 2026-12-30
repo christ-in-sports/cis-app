@@ -23,16 +23,15 @@ it.each(divisions)('opens every scheduled %s session with prayer and warmup, and
   for (const plan of weeks) {
     sheet.parse(plan);
     if (!plan.rows.length) continue;
-    const opening = division === 'ambassadors' && plan.date === '2027-01-03';
-    expect(plan.rows[0]).toMatchObject(opening ? { start: '14:00', end: '14:05', activity: 'Gather and pray' }
-      : { start: '12:30', end: '12:35', activity: 'Gather and pray' });
-    expect(plan.rows[1]).toMatchObject(opening ? { start: '14:05', end: '14:15', activity: 'Warmup' }
-      : { start: '12:35', end: '12:45', activity: 'Warmup' });
-    const huddles = plan.rows.filter(row => row.activity === 'Huddle');
-    expect(huddles).toHaveLength(1);
-    const huddle = huddles[0];
-    expect(minutes(huddle.end) - minutes(huddle.start)).toBe(15);
-    expect(Math.abs(minutes(huddle.start) - minutes(plan.rows[0].start) - 45)).toBeLessThanOrEqual(10);
+    if (plan.date !== '2027-01-03') {
+      expect(plan.rows[0]).toMatchObject({ start: '12:30', end: '12:35', activity: 'Gather and pray' });
+      expect(plan.rows[1]).toMatchObject({ start: '12:35', end: '12:45', activity: 'Warmup' });
+      const huddles = plan.rows.filter(row => row.activity === 'Huddle');
+      expect(huddles).toHaveLength(1);
+      const huddle = huddles[0];
+      expect(minutes(huddle.end) - minutes(huddle.start)).toBe(15);
+      expect(Math.abs(minutes(huddle.start) - minutes(plan.rows[0].start) - 45)).toBeLessThanOrEqual(10);
+    }
     expect(plan.rows.at(-1)?.activity).toBe('Pray and chant');
     expect(plan.rows.some(row => row.activity === 'Team practice')).toBe(false);
     plan.rows.slice(1).forEach((row, index) => expect(row.start).toBe(plan.rows[index].end));
@@ -44,16 +43,29 @@ it.each(divisions)('opens every scheduled %s session with prayer and warmup, and
   }
 });
 
-it.each(divisions)('runs a 90-minute %s opening with five-minute introductions', division => {
-  const opening = season(division)[0];
+it('uses the Juniors opening for team activities and theme introduction', () => {
+  const opening = season('juniors')[0];
   expect(opening.sport).toBe('Basketball');
-  expect(opening.rows[0].start).toBe(division === 'juniors' ? '12:30' : '14:00');
-  expect(opening.rows.at(-1)?.end).toBe(division === 'juniors' ? '14:00' : '15:30');
-  const intro = opening.rows[2];
-  expect(intro.activity).toBe(TEAM_INTRODUCTIONS);
-  expect(minutes(intro.end) - minutes(intro.start)).toBe(5);
-  expect(labels(opening)).toHaveLength(6);
-  expect(season(division).slice(1).flatMap(plan => plan.rows).some(row => row.activity === TEAM_INTRODUCTIONS)).toBe(false);
+  expect(opening.rows.map(({ start, end, activity }) => [start, end, activity])).toEqual([
+    ['12:30', '12:35', 'Gather and pray'],
+    ['12:35', '12:40', 'CIS rules'],
+    ['12:40', '12:50', 'Announce teams'],
+    ['12:50', '13:00', 'Choose team name, color and chant'],
+    ['13:00', '13:20', 'Theme introduction'],
+    ['13:20', '13:30', 'Icebreaker and get-to-know-you games'],
+    ['13:30', '13:40', 'Basketball drills'],
+    ['13:40', '13:45', 'Pray and chant'],
+  ]);
+  expect(gameRows(opening)).toEqual([]);
+});
+
+it('gives Ambassadors 20 minutes for the theme and two league slots before 3 p.m.', () => {
+  const opening = season('ambassadors')[0];
+  expect(opening.rows[0].start).toBe('13:45');
+  expect(opening.rows.at(-1)?.end).toBe('15:00');
+  expect(opening.rows.find(row => row.activity === 'Theme introduction')).toMatchObject({ start: '14:05', end: '14:25' });
+  expect(opening.rows.some(row => row.activity === TEAM_INTRODUCTIONS)).toBe(true);
+  expect(labels(opening)).toHaveLength(4);
 });
 
 it.each(divisions)('schedules dedicated %s coach activity only for the selected sports', division => {
@@ -74,6 +86,7 @@ it('schedules a complete round robin and playoffs for each Juniors sport', () =>
   const { weeks, playoffFormats, unscheduled } = seasonPlan('juniors');
   expect(unscheduled).toEqual({});
   for (const [sport, format] of Object.entries(playoffFormats)) {
+    if (sport === 'Basketball') continue;
     const plans = weeks.filter(week => week.sport === sport);
     const expectedFormat = sport === 'Volleyball' ? 'placements' : 'tiers';
     expect(format).toBe(expectedFormat);
@@ -84,7 +97,7 @@ it('schedules a complete round robin and playoffs for each Juniors sport', () =>
     expect(plans.flatMap(labels)).toHaveLength(15 + playoffGameCount(expectedFormat, 6)!);
     expect(plans.at(-1)?.rows.at(-2)?.matchLabels).toEqual(['Final', '']);
   }
-  const exceptions: Record<string, string> = { '2027-01-03': '14:00', '2027-01-17': '15:10', '2027-03-28': '14:55' };
+  const exceptions: Record<string, string> = { '2027-01-03': '13:45', '2027-03-28': '14:55' };
   for (const plan of weeks.filter(week => week.rows.length)) {
     expect(plan.rows.at(-1)?.end).toBe(exceptions[plan.date] ?? '14:45');
     if (plan.sport === 'Basketball') {
@@ -94,6 +107,22 @@ it('schedules a complete round robin and playoffs for each Juniors sport', () =>
   }
   expect(weeks.find(week => week.date === '2027-02-28')?.rows.some(row => row.activity === 'Pre-Soccer drills')).toBe(true);
   expect(weeks.find(week => week.date === '2027-04-18')?.rows.at(-2)?.matchLabels).toEqual(['Final', '']);
+});
+
+it('fits six Juniors group games and three head-to-head placements into five half-court slots', () => {
+  const playoffs = season('juniors')[2];
+  const games = gameRows(playoffs);
+  expect(playoffs.courts).toEqual(HALF_COURTS);
+  expect(games.map(row => row.teams)).toEqual([
+    ['Team 1', 'Team 2', 'Team 4', 'Team 5'],
+    ['Team 1', 'Team 3', 'Team 4', 'Team 6'],
+    ['Team 2', 'Team 3', 'Team 5', 'Team 6'],
+    ['Group 1 3rd', 'Group 2 3rd', 'Group 1 2nd', 'Group 2 2nd'],
+    ['Group 1 1st', 'Group 2 1st', '', ''],
+  ]);
+  expect(games.slice(-2).map(row => row.matchLabels)).toEqual([['5th place', '3rd place'], ['Final', '']]);
+  expect(labels(playoffs)).toHaveLength(9);
+  expect(playoffs.rows.at(-1)?.end).toBe('14:45');
 });
 
 it('fits two-field Frisbee league games and five shorter playoff games around a standings reset', () => {
@@ -143,12 +172,12 @@ it('accounts for every game when previewing alternate Ambassadors playoffs', () 
   for (const plan of plans) sheet.parse(plan);
 });
 
-it('keeps the rainy full-court bracket within the opening 90 minutes', () => {
+it('keeps the rainy full-court bracket within the opening 75 minutes', () => {
   const plans = seasonPlan('ambassadors', {}, 'rainy').weeks.filter(week => week.sport === 'Basketball');
   expect(plans.map(plan => plan.date)).toEqual(['2027-01-03', '2027-01-17']);
   expect(plans.map(plan => plan.courts)).toEqual([[FULL_COURT], [FULL_COURT]]);
-  expect(plans.map(plan => labels(plan).length)).toEqual([3, 9]);
-  expect(plans.map(plan => plan.rows.at(-1)?.end)).toEqual(['15:30', '15:40']);
+  expect(plans.map(plan => labels(plan).length)).toEqual([2, 10]);
+  expect(plans.map(plan => plan.rows.at(-1)?.end)).toEqual(['15:00', '15:55']);
   expect(gameRows(plans[0])[0].teams.slice(0, 2)).toEqual(['Team 1', 'Team 8']);
   expect(plans[1].rows.at(-2)?.matchLabels).toEqual(['Final', '']);
   for (const plan of plans) sheet.parse(plan);
@@ -156,9 +185,9 @@ it('keeps the rainy full-court bracket within the opening 90 minutes', () => {
 
 it('runs Ambassadors league games in parallel and reserves the whole court for playoffs', () => {
   const plans = season('ambassadors').filter(week => week.sport === 'Basketball');
-  expect(plans.map(plan => labels(plan).length)).toEqual([6, 10]);
+  expect(plans.map(plan => labels(plan).length)).toEqual([4, 12]);
   expect(plans.every(plan => plan.courts.join() === HALF_COURTS.join())).toBe(true);
-  expect(plans[1].rows.at(-1)?.end).toBe('14:55');
+  expect(plans[1].rows.at(-1)?.end).toBe('15:10');
   const games = plans.flatMap(gameRows);
   expect(games.filter(row => row.fullCourt).map(row => row.matchLabels)).toEqual([
     ['7th place', ''], ['5th place', ''], ['3rd place', ''], ['Final', ''],
@@ -179,7 +208,7 @@ it.each(PLAYOFF_FORMATS)('accounts for every game in Juniors %s previews, includ
       sheet.parse(day);
       if (labels(day).includes('Final')) expect(day.rows.at(-2)?.matchLabels).toEqual(['Final', '']);
     }
-    expect(days.flatMap(labels).length + (unscheduled[sport]?.length ?? 0)).toBe(15 + playoffGameCount(format, 6)!);
+    expect(days.flatMap(labels).length + (unscheduled[sport]?.length ?? 0)).toBe((sport === 'Basketball' ? 6 : 15) + playoffGameCount(format, 6)!);
   }
 });
 
@@ -201,11 +230,11 @@ it('opens both divisions with two Basketball Sundays before three Volleyball Sun
 });
 
 it('rejects double-booked teams and overlapping rows', () => {
-  const plan = season('juniors')[0];
+  const plan = season('juniors')[2];
   const first = gameRows(plan)[0];
   first.teams[2] = ' team 1 ';
   expect(sheet.safeParse(plan).error?.issues[0].message).toContain('only play once');
-  first.teams[2] = 'Team 2';
+  first.teams[2] = 'Team 4';
   first.start = '12:44';
   expect(sheet.safeParse(plan).error?.issues[0].message).toContain('time order and overlaps');
 });
