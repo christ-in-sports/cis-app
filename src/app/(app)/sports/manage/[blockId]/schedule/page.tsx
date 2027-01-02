@@ -13,7 +13,7 @@ export default async function ScheduleDayPage({ params }: { params: Promise<{ bl
   const { block, counts, games, teamCount } = await loadManagedBlock((await params).blockId);
   const league = games.filter(g => g.stage === 'league');
   const leagueTeams = new Set(league.flatMap(g => [g.home_team_id, g.away_team_id]).filter(Boolean));
-  const twoSundays = usesTwoSundayRotation(block, leagueTeams.size || teamCount);
+  const twoSundays = block.sport !== 'basketball' && usesTwoSundayRotation(block, leagueTeams.size || teamCount);
   const courts = playingAreas(block.division, block.sport);
   const days = gameDays(league);
   let defaultDate = block.starts_on ?? '';
@@ -32,7 +32,7 @@ export default async function ScheduleDayPage({ params }: { params: Promise<{ bl
       <ScheduleDayForm blockId={block.id} backHref={manageHref(block)} unscheduled={counts.unscheduled} defaultDate={defaultDate}
         defaults={{
           courts,
-          startTime: twoSundays ? GAME_WINDOW_START : '09:00',
+          startTime: block.division === 'juniors' && block.sport === 'basketball' ? '12:45' : twoSundays ? GAME_WINDOW_START : '09:00',
           slots: twoSundays ? twoSundaySlots(courts, days.length === 0 && block.status === 'league') : 3,
           twoSundays,
         }} />

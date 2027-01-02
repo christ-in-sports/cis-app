@@ -115,10 +115,13 @@ export function BlockForm({
           </>
         ) : (
           <>
-            <ChoiceGroup name="sport" legend="Sport" choices={SPORT_CHOICES} value={known ? (v.sport as KnownSport) : ''} onChange={(s) => set('sport', s)} />
+            <ChoiceGroup name="sport" legend="Sport" choices={SPORT_CHOICES} value={known ? (v.sport as KnownSport) : ''} onChange={(sport) => {
+              if (editing || v.division !== 'juniors') set('sport', sport);
+              else setV(previous => ({ ...previous, sport, leagueStructure: sport === 'basketball' ? 'groups' : 'round_robin' }));
+            }} />
             <ChoiceGroup name="division" legend="Division" choices={DIVISION_CHOICES} value={v.division} onChange={(d) => {
               if (editing) set('division', d);
-              else setV(previous => ({ ...previous, division: d, leagueStructure: d === 'juniors' ? 'round_robin' : 'groups' }));
+              else setV(previous => ({ ...previous, division: d, leagueStructure: d === 'juniors' && previous.sport !== 'basketball' ? 'round_robin' : 'groups' }));
             }} />
           </>
         )}

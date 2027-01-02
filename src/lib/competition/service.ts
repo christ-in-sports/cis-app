@@ -318,7 +318,7 @@ export function scheduleFromTemplate(db: Db, blockId: string) {
 
     const [templates, occupied] = await Promise.all([
       db.from('season_templates').select('week, plan').eq('division', block.division),
-      db.from('games').select('id, scheduled_date, scheduled_time, court, sport_blocks!inner(division, sport, settings)')
+      db.from('games').select('id, scheduled_date, scheduled_time, court, stage, sport_blocks!inner(division, sport, settings)')
         .eq('sport_blocks.division', block.division)
         .gte('scheduled_date', '2027-01-01').lte('scheduled_date', '2027-12-31'),
     ]);
@@ -328,7 +328,7 @@ export function scheduleFromTemplate(db: Db, blockId: string) {
     const reservations = (occupied.data ?? []).map(game => {
       const owner = game.sport_blocks as unknown as Pick<BlockRow, 'sport' | 'settings'>;
       const minutes = isKnownSport(owner.sport) ? sportSettings(owner.sport, owner.settings ?? {}).gameMinutes : 20;
-      return { ...game, minutes };
+      return { ...game, minutes, fullCourt: block.division === 'ambassadors' && owner.sport === 'basketball' && game.stage !== 'league' };
     });
     const bounds = {
       starts_on: [season.data.starts_on, block.starts_on].filter(Boolean).sort().at(-1) ?? null,
@@ -569,7 +569,7 @@ export function scheduleGameDay(db: Db, input: ScheduleGameDayInput) {
     // or scheduled elsewhere still shapes what the scheduler may do.
     const league = blockGames.filter((g) => g.stage === 'league');
     const playoffs = blockGames.filter((g) => g.stage !== 'league');
-    const twoSundays = usesTwoSundayRotation(block,
+    const twoSundays = block.sport !== 'basketball' && usesTwoSundayRotation(block,
       new Set(league.flatMap(g => [g.home_team_id, g.away_team_id])).size);
     const inOrder = twoSundays && (block.status === 'league' || playoffs.length === 3);
     let orderedGames = blockGames;

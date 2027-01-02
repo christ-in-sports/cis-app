@@ -1,4 +1,4 @@
-import { isAmbassadorsBasketball, juniorRoundRobinSports, seasonPlan, TEAM_INTRODUCTIONS, templateTeamCount, TEMPLATE_VERSION, type SheetData } from '../season-template';
+import { BASKETBALL_FIRST_TEMPLATE_VERSION, isAmbassadorsBasketball, juniorRoundRobinSports, seasonPlan, TEAM_INTRODUCTIONS, templateTeamCount, TEMPLATE_VERSION, type SheetData } from '../season-template';
 import type { PlayoffFormat } from './bracket';
 import type { BlockRecord, GameRecord } from './types';
 import type { ScheduleItem } from './plan';
@@ -21,6 +21,7 @@ export function effectiveWeek(division: BlockRecord['division'], base: SheetData
   if (!saved) return base;
   const version = saved.templateVersion ?? 0;
   if (version < (base.templateVersion ?? TEMPLATE_VERSION)) {
+    if ((base.templateVersion ?? 0) >= BASKETBALL_FIRST_TEMPLATE_VERSION) return base;
     if (saved.sport !== base.sport || saved.date !== base.date) return base;
     if (division === 'juniors' && (base.sport !== 'Volleyball' || version < 11)) return base;
     if (division === 'ambassadors' && (version < 9 || base.sport === 'Volleyball' ||
@@ -32,6 +33,7 @@ export function effectiveWeek(division: BlockRecord['division'], base: SheetData
 
 export function supportsTemplateFixtures(block: Pick<BlockRecord, 'division' | 'sport' | 'format' | 'league_structure'>) {
   if (block.division === 'juniors') {
+    if (block.sport === 'basketball') return block.format === 'league_knockout' && block.league_structure === 'groups';
     return juniorRoundRobinSports.includes(sportLabel(block.sport)) &&
       block.format === 'league_knockout' && block.league_structure === 'round_robin';
   }
@@ -40,7 +42,7 @@ export function supportsTemplateFixtures(block: Pick<BlockRecord, 'division' | '
 }
 
 export function templateFormat(division: BlockRecord['division'], sport: string): PlayoffFormat {
-  return division === 'juniors' && sport !== 'volleyball' ? 'tiers' : 'placements';
+  return division === 'juniors' && sport !== 'volleyball' && sport !== 'basketball' ? 'tiers' : 'placements';
 }
 
 export function templateDraw(block: Pick<BlockRecord, 'sport' | 'division' | 'format' | 'league_structure'>,
@@ -82,7 +84,10 @@ export function templateDraw(block: Pick<BlockRecord, 'sport' | 'division' | 'fo
   return { sport: sportLabel(sport), division, generation, oneCourtBasketball, format, numbered, games };
 }
 
-function leagueLabel(game: Fixture) {
+function leagueLabel(game: Fixture, draw: TemplateDraw) {
+  if (draw.division === 'juniors' && draw.sport === 'Basketball' && game.group_label) {
+    return game.group_label === 'A' ? 'Group 1 league' : 'Group 2 league';
+  }
   return game.group_label ? `Group ${game.group_label} league` : 'League';
 }
 
@@ -91,7 +96,7 @@ function findFixture(draw: TemplateDraw, label: string, home: string, away: stri
     const a = draw.numbered[Number(home.match(/^Team (\d+)$/)?.[1]) - 1];
     const b = draw.numbered[Number(away.match(/^Team (\d+)$/)?.[1]) - 1];
     if (!a || !b) return;
-    return draw.games.find(g => g.stage === 'league' && label === leagueLabel(g) &&
+    return draw.games.find(g => g.stage === 'league' && label === leagueLabel(g, draw) &&
       ((g.home_team_id === a && g.away_team_id === b) || (g.home_team_id === b && g.away_team_id === a)));
   }
   const name = draw.oneCourtBasketball ? label.replace('Championship semi-final', 'Semi-final')
@@ -123,7 +128,7 @@ export function showFixtures(plan: SheetData, draw: TemplateDraw | undefined, na
     const live = assigned ?? game;
     if (assigned && assigned.id !== game.id && slot.matchLabels) {
       slot.matchLabels = [...slot.matchLabels];
-      slot.matchLabels[court] = assigned.stage === 'league' ? leagueLabel(assigned) : assigned.label;
+      slot.matchLabels[court] = assigned.stage === 'league' ? leagueLabel(assigned, draw) : assigned.label;
     }
     const teams = slot.teams;
     const home = names.get(live.home_team_id ?? '');
@@ -137,6 +142,7 @@ export function showFixtures(plan: SheetData, draw: TemplateDraw | undefined, na
 type Reservation = Pick<Fixture, 'scheduled_date' | 'scheduled_time' | 'court'> & {
   id?: string;
   minutes?: number;
+  fullCourt?: boolean;
 };
 
 export function templateSchedule(draw: TemplateDraw, saved: Map<number, SheetData>,
@@ -166,7 +172,7 @@ export function templateSchedule(draw: TemplateDraw, saved: Map<number, SheetDat
     });
     if (waiting) continue;
     const taken = reservations.some(g => {
-      if (g.scheduled_date !== date || !g.scheduled_time || g.court !== court + 1) return false;
+      if (g.scheduled_date !== date || !g.scheduled_time || (!row.fullCourt && !g.fullCourt && g.court !== court + 1)) return false;
       const reservedStart = toMinutes(g.scheduled_time);
       const length = durations.get(g.id ?? '') ?? g.minutes ?? 1;
       return reservedStart < toMinutes(row.end) && reservedStart + length > toMinutes(row.start);
@@ -174,7 +180,7 @@ export function templateSchedule(draw: TemplateDraw, saved: Map<number, SheetDat
     if (taken) continue;
     const item = { game_id: game.id, scheduled_date: date, scheduled_time: row.start, court: court + 1 };
     items.push(item);
-    reservations.push({ ...item, id: game.id });
+    reservations.push({ ...item, id: game.id, fullCourt: row.fullCourt });
     assigned.set(game.id, start);
   }
   return items;
