@@ -4,9 +4,9 @@
  * game day, edit a block with games (its sport is locked), and reset it.
  *
  * Generating fixtures uses every team in the division, so the counts it asserts
- * need a season with exactly the teams it creates. It therefore makes its own
- * season, makes it the current one for the run, and puts the previous current
- * season back afterwards. It refuses to run against anything but a local database.
+ * need a season with exactly the teams they create. Each test starts with a
+ * fresh current season and restores the previous one afterwards. This suite
+ * only runs against a local database.
  */
 
 import { test, expect, type Page } from '@playwright/test';
@@ -113,18 +113,16 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 15_000 });
 }
 
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'default' });
 
 test.beforeAll(async () => {
   test.skip(!(await localStackIsRunning()), 'needs a local Supabase stack -- run `npx supabase start` first');
   await ensureUser(PROGRAM, 'program');
   await ensureUser(COACH, 'coach');
-  await seed();
 });
 
-test.afterAll(async () => {
-  if (await localStackIsRunning()) await cleanup();
-});
+test.beforeEach(seed);
+test.afterEach(cleanup);
 
 test('a coach is sent away from Manage', async ({ page }) => {
   await signIn(page, COACH);
@@ -162,10 +160,11 @@ test('Program Team creates, fills, schedules, clears, edits and resets a block',
   await expect(page.getByText('8 teams in one table makes 28 games. Each team plays 7.')).toBeVisible();
 
   // ---- Generate fixtures ------------------------------------------------------
-  await page.waitForTimeout(4000); // let the live-refresh reload that creating the block triggers finish
   await page.getByRole('button', { name: 'Generate fixtures' }).click();
   await expect(page.getByRole('status')).toContainText('28 fixtures generated');
-  await expect(page.getByText('Schedule a game day').first()).toBeVisible();
+  // Verify the saved fixtures through a fresh read after the action completes.
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Schedule a game day' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Generate fixtures' })).toHaveCount(0);
 
   // ---- Schedule a game day, with its capacity shown first --------------------
@@ -226,11 +225,9 @@ test('volleyball: every set can be scored, a level set is refused, and points ca
   await page.getByText('League only', { exact: true }).click();
   await page.getByRole('button', { name: 'Create block' }).click();
   await expect(page.getByRole('heading', { name: 'Juniors volleyball' })).toBeVisible();
-  // Creating the block makes the live-refresh socket reload the page about half a
-  // second later; generating inside that window can show the page from before it.
-  await page.waitForTimeout(4000);
   await page.getByRole('button', { name: 'Generate fixtures' }).click();
   await expect(page.getByRole('status')).toContainText('28 fixtures generated');
+  await page.reload();
   await expect(page.getByRole('link', { name: 'Schedule a game day' })).toBeVisible();
   await page.getByRole('link', { name: 'Schedule a game day' }).click();
   await page.getByLabel('Date').fill('2026-11-21');
