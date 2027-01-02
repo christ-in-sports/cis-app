@@ -61,12 +61,17 @@ it('uses the Juniors opening for team activities and theme introduction', () => 
   expect(gameRows(opening)).toEqual([]);
 });
 
-it('opens Ambassadors with drills only on Jan 3', () => {
+it('puts the rules and theme on opening Sunday and team introductions before Week 2 games', () => {
   const opening = season('ambassadors')[0];
   expect(opening.sport).toBe('Opening drills');
   expect(opening.rows[0].start).toBe('13:00');
-  expect(opening.rows.at(-1)).toMatchObject({ start: '13:45', end: '15:00', activity: 'Drills' });
+  expect(opening.rows[2]).toMatchObject({ start: '13:15', end: '13:35', activity: 'CIS rules and theme introduction' });
+  expect(opening.rows.at(-1)).toMatchObject({ start: '13:35', end: '14:50', activity: 'Drills' });
   expect(gameRows(opening)).toEqual([]);
+  const weekTwo = season('ambassadors')[2];
+  expect(weekTwo.rows[2]).toMatchObject({ start: '12:45', end: '13:00', activity: 'Get to know teams' });
+  expect(gameRows(weekTwo)[0].start).toBe('13:00');
+  expect(weekTwo.rows[4]).toMatchObject({ start: '13:15', end: '13:30', activity: 'Huddle' });
 });
 
 it.each(divisions)('schedules dedicated %s coach activity only for the selected sports', division => {
@@ -143,7 +148,7 @@ it('fits the Ambassadors league-only schedule from the workbook', () => {
   expect(playoffFormats).toEqual({});
   expect(unscheduled).toEqual({});
   const sports = {
-    Basketball: [['2027-01-17', 8, '14:45'], ['2027-01-24', 13, '14:50']],
+    Basketball: [['2027-01-17', 8, '14:20'], ['2027-01-24', 13, '14:50']],
     Volleyball: [['2027-01-31', 6, '14:55'], ['2027-02-14', 7, '14:50'], ['2027-02-28', 8, '15:05']],
     Soccer: [['2027-03-07', 9, '14:40'], ['2027-03-14', 12, '14:45']],
     Dodgeball: [['2027-03-21', 10, '14:45'], ['2027-03-28', 11, '14:45']],

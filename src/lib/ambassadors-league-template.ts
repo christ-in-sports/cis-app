@@ -11,8 +11,8 @@ export const ambassadorsSchedule: Readonly<Record<string, {
     rows: [
       ["13:00", "13:05", "Gather and pray"],
       ["13:05", "13:15", "Warmup"],
-      ["13:15", "13:45", "Get to know teams"],
-      ["13:45", "15:00", "Drills"],
+      ["13:15", "13:35", "CIS rules and theme introduction"],
+      ["13:35", "14:50", "Drills"],
     ],
   },
   '2027-01-17': {
@@ -20,13 +20,13 @@ export const ambassadorsSchedule: Readonly<Record<string, {
     rows: [
       ["12:30", "12:35", "Gather and pray"],
       ["12:35", "12:45", "Warmup"],
-      ["12:45", "13:25", "CIS rules, theme and team introductions"],
-      ["13:25", "13:40", "Huddle"],
-      ["13:40", "13:55", [1, 4, 2, 6]],
-      ["13:55", "14:10", [1, 3, 5, 7]],
-      ["14:10", "14:25", [2, 4, 6, 7]],
-      ["14:25", "14:40", [1, 5, 3, 6]],
-      ["14:40", "14:45", "Pray and chant"],
+      ["12:45", "13:00", "Get to know teams"],
+      ["13:00", "13:15", [1, 4, 2, 6]],
+      ["13:15", "13:30", "Huddle"],
+      ["13:30", "13:45", [1, 3, 5, 7]],
+      ["13:45", "14:00", [2, 4, 6, 7]],
+      ["14:00", "14:15", [1, 5, 3, 6]],
+      ["14:15", "14:20", "Pray and chant"],
     ],
   },
   '2027-01-24': {
