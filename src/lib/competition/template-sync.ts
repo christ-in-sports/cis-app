@@ -1,4 +1,5 @@
 import { BASKETBALL_FIRST_TEMPLATE_VERSION, defaultTemplateFormat, juniorRoundRobinSports, seasonPlan, templateTeamCount, TEMPLATE_VERSION, type SheetData } from '../season-template';
+import { ambassadorsSchedule } from '../ambassadors-league-template';
 import type { PlayoffFormat } from './bracket';
 import type { BlockRecord, GameRecord } from './types';
 import type { ScheduleItem } from './plan';
@@ -25,9 +26,12 @@ export function effectiveWeek(division: BlockRecord['division'], base: SheetData
     if (division === 'juniors' && (base.sport !== 'Volleyball' || version < 11)) return base;
     if (division === 'ambassadors' && version < 9) return base;
   }
-  if (division === 'ambassadors' && base.sport === 'Basketball' && saved.courts.length !== base.courts.length) return base;
   return saved;
 }
+
+const ambassadorsLeagueSports = new Set(Object.values(ambassadorsSchedule)
+  .filter(week => week.rows.some(([, , content]) => typeof content !== 'string'))
+  .map(week => week.sport));
 
 export function supportsTemplateFixtures(block: Pick<BlockRecord, 'division' | 'sport' | 'format' | 'league_structure'>) {
   if (block.division === 'juniors') {
@@ -35,7 +39,7 @@ export function supportsTemplateFixtures(block: Pick<BlockRecord, 'division' | '
     return juniorRoundRobinSports.includes(sportLabel(block.sport)) &&
       block.format === 'league_knockout' && block.league_structure === 'round_robin';
   }
-  return block.format !== 'knockout' && block.league_structure === 'groups';
+  return block.format === 'league' && block.league_structure === 'round_robin' && ambassadorsLeagueSports.has(sportLabel(block.sport));
 }
 
 export { defaultTemplateFormat as templateFormat };
@@ -47,15 +51,15 @@ export function templateDraw(block: Pick<BlockRecord, 'sport' | 'division' | 'fo
   const league = games.filter(g => g.stage === 'league');
   const playoffs = games.filter(g => g.stage !== 'league');
   const numbered: string[] = [];
-  if (block.league_structure === 'round_robin') {
+  if (division === 'ambassadors' || block.league_structure === 'round_robin') {
+    const count = templateTeamCount[division];
     const ids = new Set(league.flatMap(game => [game.home_team_id, game.away_team_id]));
-    if (ids.has(null) || ids.size !== 6 || league.length !== 15 || league.some(game => game.group_label)) return null;
+    if (ids.has(null) || ids.size !== count || league.length !== count * (count - 1) / 2 || league.some(game => game.group_label)) return null;
     numbered.push(...[...ids].filter((id): id is string => !!id).sort());
   } else {
     if (block.league_structure !== 'groups') return null;
-    const half = templateTeamCount[division] / 2;
+    const size = templateTeamCount[division] / 2;
     for (const group of ['A', 'B']) {
-      const size = group === 'A' ? Math.ceil(half) : Math.floor(half);
       const matches = league.filter(g => g.group_label === group);
       const ids = new Set(matches.flatMap(g => [g.home_team_id, g.away_team_id]));
       if (ids.has(null) || ids.size !== size || matches.length !== size * (size - 1) / 2) return null;
@@ -99,8 +103,10 @@ function matches(plan: SheetData, draw: TemplateDraw) {
   if (plan.sport !== draw.sport) return [];
   return plan.rows.flatMap((row, index) => plan.courts.flatMap((_, court) => {
     const label = row.matchLabels?.[court];
-    if (!label) return [];
-    const game = findFixture(draw, label, row.teams[court * 2], row.teams[court * 2 + 1]);
+    const home = row.teams[court * 2];
+    const away = row.teams[court * 2 + 1];
+    if (!label || !home || !away) return [];
+    const game = findFixture(draw, label, home, away);
     return game ? [{ game, index, court, row }] : [];
   }));
 }
@@ -108,7 +114,7 @@ function matches(plan: SheetData, draw: TemplateDraw) {
 // Render names only. The editable plan keeps its placeholders even when saved or copied.
 export function showFixtures(plan: SheetData, draw: TemplateDraw | undefined, names: Map<string, string>): SheetData {
   if (!draw || plan.resetDraw === draw.generation) return plan;
-  const rows = plan.rows.map(row => ({ ...row, teams: [...row.teams] as typeof row.teams }));
+  const rows = plan.rows.map(row => ({ ...row, teams: [...row.teams] }));
   for (const { game, index, court } of matches(plan, draw)) {
     const slot = rows[index];
     // Manually scheduled games take precedence over the intended rotation.

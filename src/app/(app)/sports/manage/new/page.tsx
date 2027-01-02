@@ -24,8 +24,8 @@ export default async function NewBlockPage({
         initial={{
           division,
           sport: 'soccer',
-          format: 'league_knockout',
-          leagueStructure: division === 'juniors' ? 'round_robin' : 'groups',
+          format: division === 'ambassadors' ? 'league' : 'league_knockout',
+          leagueStructure: 'round_robin',
           startsOn: data.season?.starts_on ?? '',
           endsOn: data.season?.ends_on ?? '',
           settings: {},

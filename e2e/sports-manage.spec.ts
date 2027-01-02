@@ -272,20 +272,20 @@ test('volleyball: every set can be scored, a level set is refused, and points ca
   await expect(page.getByRole('heading', { name: 'Score saved' })).toBeVisible();
 });
 
-test('generating seven-team Basketball fixtures schedules the template and resetting restores team numbers', async ({ page }) => {
+test('generating seven-team Soccer fixtures schedules the template and resetting restores team numbers', async ({ page }) => {
   const blockId = await withDb(async client => {
     const season = await client.query(
       "update seasons set ends_on = '2027-05-23' where name = $1 returning id", [SEASON_NAME],
     );
     const id = season.rows[0].id;
-    // A Juniors reservation at the exact opening time leaves Ambassadors court 1 available.
+    // A Juniors reservation on field 3 leaves the separate Ambassadors field available.
     await client.query(
       `with junior_block as (
          insert into sport_blocks (season_id, division, sport, format, league_structure, status)
          values ($1, 'juniors', 'handball', 'league', 'round_robin', 'league') returning id
        )
        insert into games (sport_block_id, stage, round, label, home_team_id, away_team_id, scheduled_date, scheduled_time, court)
-       select b.id, 'league', 1, 'Round 1', h.id, a.id, '2027-01-03', '13:50', 1
+       select b.id, 'league', 1, 'Round 1', h.id, a.id, '2027-03-07', '12:45', 3
        from junior_block b
        join ministry_teams h on h.season_id = $1 and h.name = $2
        join ministry_teams a on a.season_id = $1 and a.name = $3`,
@@ -296,7 +296,7 @@ test('generating seven-team Basketball fixtures schedules the template and reset
     }
     const block = await client.query(
       `insert into sport_blocks (season_id, division, sport, format, league_structure)
-       values ($1, 'ambassadors', 'basketball', 'league_knockout', 'groups') returning id`, [id],
+       values ($1, 'ambassadors', 'soccer', 'league', 'round_robin') returning id`, [id],
     );
     return block.rows[0].id;
   });
@@ -304,20 +304,21 @@ test('generating seven-team Basketball fixtures schedules the template and reset
   const manage = '/sports/manage?division=ambassadors&block=' + blockId;
   await page.goto(manage);
   await page.getByRole('button', { name: 'Generate fixtures' }).click();
-  await expect(page.getByRole('status')).toContainText('9 games scheduled from the template');
+  await expect(page.getByRole('status')).toContainText('21 games scheduled from the template');
   const opening = await withDb(client => client.query(
     `select t.name from games g join ministry_teams t on t.id = g.home_team_id
-     where g.sport_block_id = $1 and g.scheduled_date = '2027-01-03' and g.scheduled_time = '13:50' and g.court = 1`,
+     where g.sport_block_id = $1 and g.scheduled_date = '2027-03-07' and g.scheduled_time = '12:45' and g.court = 3`,
     [blockId],
   ));
   expect(opening.rowCount).toBe(1);
   await page.goto('/sports/templates?division=ambassadors');
-  const home = page.getByLabel('Row 5 Half court 1 home');
+  await page.getByLabel('Week', { exact: true }).selectOption('9');
+  const home = page.getByLabel('Row 3 Field 3 home');
   await expect(home).toHaveValue(opening.rows[0].name);
   await page.getByText('Court settings and templates').click();
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Reset week to template' }).click();
-  await expect(home).toHaveValue('Team 1');
+  await expect(home).toHaveValue('Team 4');
   await page.getByRole('button', { name: 'Show fixture teams' }).click();
   await expect(home).toHaveValue(opening.rows[0].name);
   await page.goto(manage);
@@ -326,5 +327,6 @@ test('generating seven-team Basketball fixtures schedules the template and reset
   await page.getByRole('button', { name: 'Reset block' }).click();
   await expect(page.getByRole('button', { name: 'Generate fixtures' })).toBeVisible();
   await page.goto('/sports/templates?division=ambassadors');
-  await expect(home).toHaveValue('Team 1');
+  await page.getByLabel('Week', { exact: true }).selectOption('9');
+  await expect(home).toHaveValue('Team 4');
 });

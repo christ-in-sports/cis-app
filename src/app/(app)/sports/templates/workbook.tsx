@@ -7,7 +7,7 @@ import { PrimaryButton, SecondaryButton } from '@/components/cis/button';
 import { PlayoffFormatSelect } from '@/components/cis/playoff-format-select';
 import type { PlayoffFormat } from '@/lib/competition/bracket';
 import { DIVISION_NAME, formatShortDate, formatClockMeridiem, plural } from '@/lib/competition/labels';
-import { FULL_COURT, seasonPlan, seasonWeekNumber, sheet, activity, templateTeamCount, type Division, type SheetData, type Slot } from '@/lib/season-template';
+import { FULL_COURT, MAX_TEMPLATE_AREAS, seasonPlan, seasonWeekNumber, sheet, activity, templateTeamCount, type Division, type SheetData, type Slot } from '@/lib/season-template';
 import { effectiveWeek, showFixtures, type TemplateDraw } from '@/lib/competition/template-sync';
 import { scheduleCsv } from '@/lib/season-template-export';
 import { saveWeek } from './actions';
@@ -64,7 +64,7 @@ export function Workbook({ saved, edit, initial, teams, draws, exportOnly = fals
   const sport = defaults.weeks[index].sport;
   const format = defaults.playoffFormats[sport];
   const remaining = defaults.unscheduled[sport]?.length ?? 0;
-  const two = plan.courts.length === 2;
+  const teamColumns = plan.courts.length * 2;
   const teamColors = Object.fromEntries(teams.filter(team => team.division === group)
     .map(team => [team.name.trim().toLowerCase(), team.color ?? null]));
   useEffect(() => {
@@ -199,12 +199,21 @@ export function Workbook({ saved, edit, initial, teams, draws, exportOnly = fals
       {edit && <details>
         <summary className="cursor-pointer py-3 font-bold underline">Court settings and templates</summary>
         <div className="space-y-3">
-          <Field label="Playing areas">{props => <SelectInput {...props} value={plan.courts.length} onChange={() => {
-            if (two && plan.rows.some(row => row.teams[2] || row.teams[3]) && !window.confirm('Remove the second court and its games?')) return;
-            change({ courts: two ? [plan.courts[0]] : [...plan.courts, 'Court 2'],
-              rows: plan.rows.map(r => ({ ...r, teams: [r.teams[0],r.teams[1],'',''],
-                matchLabels: r.matchLabels ? [r.matchLabels[0], ''] : undefined })) });
-          }}><option value="1">One</option><option value="2">Two</option></SelectInput>}</Field>
+          <Field label="Playing areas">{props => <SelectInput {...props} value={plan.courts.length} onChange={event => {
+            const count = Number(event.target.value);
+            if (plan.rows.some(row => row.teams.slice(count * 2).some(Boolean)) &&
+              !window.confirm('Remove the extra playing areas and their games?')) return;
+            const areaName = plan.courts[0].startsWith('Field') ? 'Field' : 'Court';
+            change({
+              courts: Array.from({ length: count }, (_, i) => plan.courts[i] ?? `${areaName} ${i + 1}`),
+              rows: plan.rows.map(row => ({
+                ...row,
+                teams: Array.from({ length: Math.max(4, count * 2) }, (_, i) => i < count * 2 ? row.teams[i] ?? '' : ''),
+                matchLabels: row.matchLabels && Array.from({ length: Math.max(2, count) }, (_, i) =>
+                  i < count ? row.matchLabels?.[i] ?? '' : ''),
+              })),
+            });
+          }}>{Array.from({ length: MAX_TEMPLATE_AREAS }, (_, i) => <option key={i} value={i + 1}>{['One', 'Two', 'Three'][i]}</option>)}</SelectInput>}</Field>
           {plan.courts.map((name, i) => <Field key={i} label={'Area ' + (i + 1)}>{props => <TextInput {...props} value={name} onChange={e => change({ courts: plan.courts.map((n,j) => i === j ? e.target.value : n) })} />}</Field>)}
           <Field label="Copy times, courts and games from">{props => <SelectInput {...props} value="" onChange={e => {
             const source = weeks[Number(e.target.value)].plan;
@@ -226,7 +235,7 @@ export function Workbook({ saved, edit, initial, teams, draws, exportOnly = fals
       <datalist id="team-options">{Array.from({ length: templateTeamCount[group] }, (_, i) =>
         <option key={i} value={'Team ' + (i + 1)} />)}</datalist>
       {!!plan.rows.length && <div className="overflow-x-auto">
-        <table className="w-full table-fixed text-center text-cis-sm" style={{ minWidth: two ? 718 : 558 }} onKeyDown={e => {
+        <table className="w-full table-fixed text-center text-cis-sm" style={{ minWidth: 398 + plan.courts.length * 160 }} onKeyDown={e => {
           const target = e.target;
           if (e.key !== 'Enter' || !(target instanceof HTMLInputElement)) return;
           e.preventDefault();
@@ -253,12 +262,12 @@ export function Workbook({ saved, edit, initial, teams, draws, exportOnly = fals
               <td className={border + ' px-1 py-1 text-cis-xs font-bold'}>
                 {game && <MatchLabels courts={plan.courts} labels={display.rows[i].matchLabels} fullCourt={row.fullCourt} />}
               </td>
-              {game ? display.rows[i].teams.slice(0, two && !row.fullCourt ? 4 : 2).map((team,k) => <td key={k} className={border} colSpan={row.fullCourt && two ? 2 : 1}>
-                {edit ? <input className={cell} data-col={k} list="team-options" aria-label={label + (row.fullCourt ? FULL_COURT : plan.courts[Math.floor(k/2)]) + (k%2 ? ' away' : ' home')} value={team} readOnly={team !== row.teams[k]}
+              {game ? Array.from({ length: row.fullCourt ? 2 : teamColumns }, (_, k) => display.rows[i].teams[k] ?? '').map((team,k) => <td key={k} className={border} colSpan={row.fullCourt ? plan.courts.length : 1}>
+                {edit ? <input className={cell} data-col={k} list="team-options" aria-label={label + (row.fullCourt ? FULL_COURT : plan.courts[Math.floor(k/2)]) + (k%2 ? ' away' : ' home')} value={team} readOnly={team !== (row.teams[k] ?? '')}
                   onFocus={e => e.target.select()} onChange={e => {
-                    const teams: Slot['teams'] = [...row.teams]; teams[k] = e.target.value; setEmptyGame(i); rowChange(i, { teams });
+                    const teams = Array.from({ length: Math.max(4, teamColumns) }, (_, column) => column === k ? e.target.value : row.teams[column] ?? ''); setEmptyGame(i); rowChange(i, { teams });
                   }} /> : <TeamName name={team} color={teamColors[team.trim().toLowerCase()]} />}
-              </td>) : <td className={border} colSpan={two ? 4 : 2}>
+              </td>) : <td className={border} colSpan={teamColumns}>
                 {edit ? <input className={cell} data-col="activity" aria-label={label + 'activity'} value={row.activity} onChange={e => rowChange(i, { activity: e.target.value })} /> : row.activity}
               </td>}
               {edit && <td className={border}><button className={link} aria-label={label + 'options'} onClick={() => setOptions(options === i ? -1 : i)}>•••</button></td>}
