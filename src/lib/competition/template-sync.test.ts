@@ -21,12 +21,12 @@ function setup(division: Division, sport: string) {
   const block = { sport, division, league_structure: leagueStructure, format: 'league_knockout' } as const;
   const draw = templateDraw(block, games)!;
   const names = new Map(ids.map(id => [id, 'Club ' + id]));
-  const weeks = seasonPlan(division, {}, 'standard').weeks.filter(w => w.sport === draw.sport);
+  const weeks = seasonPlan(division).weeks.filter(w => w.sport === draw.sport);
   return { draw, block, names, weeks, games };
 }
 
 for (const division of ['juniors', 'ambassadors'] as const) {
-  it.each(Object.keys(seasonPlan(division, {}, 'standard').playoffFormats))('matches ' + division + ' %s dates, times, courts and teams', sport => {
+  it.each(Object.keys(seasonPlan(division).playoffFormats))('matches ' + division + ' %s dates, times, courts and teams', sport => {
     const { draw, names, weeks, games } = setup(division, sport.toLowerCase());
     const scheduled = templateSchedule(draw, new Map(), windowDates, []);
     expect(scheduled).toHaveLength(games.length);
@@ -76,21 +76,20 @@ it('respects saved times, occupied courts, block bounds and previously played ga
   expect(templateSchedule(draw, saved, bounds, [items[0]])).toEqual(items.slice(3));
 });
 
-it('fills rainy Basketball from the full bracket and carries winners into later rounds', () => {
+it('leaves a legacy one-court Basketball bracket to the manual scheduler', () => {
   const seeds = Array.from({ length: 8 }, (_, i) => 'id' + i);
   const games = bracketToRpc(generateBracket({ seeds, shape: 'full' })).map(fixture);
-  const draw = templateDraw({ sport: 'basketball', division: 'ambassadors', format: 'knockout', league_structure: null }, games)!;
-  expect(templateSchedule(draw, new Map(), windowDates, [])).toHaveLength(12);
-  const plan = seasonPlan('ambassadors', {}, 'rainy').weeks[2];
-  const final = games.find(g => g.label === 'Final')!;
-  final.home_team_id = seeds[0];
-  expect(showFixtures(plan, draw, new Map([[seeds[0], 'Falcons']])).rows.at(-2)?.teams[0]).toBe('Falcons');
+  expect(templateDraw({ sport: 'basketball', division: 'ambassadors', format: 'knockout', league_structure: null }, games)).toBeNull();
 });
 
-it('does not apply the rainy Basketball override to the normal fixture rotation', () => {
-  const { draw } = setup('ambassadors', 'basketball');
-  const saved = new Map([[1, seasonPlan('ambassadors', {}, 'rainy').weeks[0]]]);
-  expect(templateSchedule(draw, saved, windowDates, [])).toEqual(templateSchedule(draw, new Map(), windowDates, []));
+it('uses seven-team templates instead of older saved Basketball and Volleyball rotations', () => {
+  for (const sport of ['basketball', 'volleyball']) {
+    const { draw, weeks } = setup('ambassadors', sport);
+    const [first] = weeks;
+    const index = seasonPlan('ambassadors').weeks.findIndex(week => week.date === first.date);
+    const saved = new Map([[index + 1, { ...first, templateVersion: 14, rows: [] }]]);
+    expect(templateSchedule(draw, saved, windowDates, [])).toEqual(templateSchedule(draw, new Map(), windowDates, []));
+  }
 });
 
 it('respects a manual court swap and skips an occupied time window on retry', () => {
@@ -112,6 +111,13 @@ it('leaves a mismatched roster and the older grouped rotation to the manual sche
   const { block, games } = setup('juniors', 'soccer');
   expect(templateDraw({ ...block, division: 'ambassadors' }, games)).toBeNull();
   expect(templateDraw({ ...block, league_structure: 'groups' }, games)).toBeNull();
+});
+
+it('does not try to fit an eight-team draw into the seven-team Ambassadors template', () => {
+  const { block } = setup('ambassadors', 'basketball');
+  const teams = Array.from({ length: 8 }, (_, i) => 'id' + i);
+  const league = generateLeague(teams, 'groups', seededRng(15));
+  expect(templateDraw(block, leagueToRpc(league.fixtures).map(fixture))).toBeNull();
 });
 
 it('uses the current calendar for old opening weeks and keeps unaffected saved plans', () => {

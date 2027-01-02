@@ -272,7 +272,7 @@ test('volleyball: every set can be scored, a level set is refused, and points ca
   await expect(page.getByRole('heading', { name: 'Score saved' })).toBeVisible();
 });
 
-test('generating the one-court Basketball bracket schedules the template and resetting restores team numbers', async ({ page }) => {
+test('generating seven-team Basketball fixtures schedules the template and resetting restores team numbers', async ({ page }) => {
   const blockId = await withDb(async client => {
     const season = await client.query(
       "update seasons set ends_on = '2027-05-23' where name = $1 returning id", [SEASON_NAME],
@@ -285,35 +285,34 @@ test('generating the one-court Basketball bracket schedules the template and res
          values ($1, 'juniors', 'handball', 'league', 'round_robin', 'league') returning id
        )
        insert into games (sport_block_id, stage, round, label, home_team_id, away_team_id, scheduled_date, scheduled_time, court)
-       select b.id, 'league', 1, 'Round 1', h.id, a.id, '2027-01-03', '14:25', 1
+       select b.id, 'league', 1, 'Round 1', h.id, a.id, '2027-01-03', '13:50', 1
        from junior_block b
        join ministry_teams h on h.season_id = $1 and h.name = $2
        join ministry_teams a on a.season_id = $1 and a.name = $3`,
       [id, JUNIORS[0], JUNIORS[1]],
     );
-    for (const name of ['E2E Blue', 'E2E Red', 'E2E Green', 'E2E Gold']) {
+    for (const name of ['E2E Blue', 'E2E Red', 'E2E Green']) {
       await client.query("insert into ministry_teams (name, division, season_id) values ($1, 'ambassadors', $2)", [name, id]);
     }
     const block = await client.query(
       `insert into sport_blocks (season_id, division, sport, format, league_structure)
-       values ($1, 'ambassadors', 'basketball', 'knockout', null) returning id`, [id],
+       values ($1, 'ambassadors', 'basketball', 'league_knockout', 'groups') returning id`, [id],
     );
     return block.rows[0].id;
   });
   await signIn(page, PROGRAM);
   const manage = '/sports/manage?division=ambassadors&block=' + blockId;
   await page.goto(manage);
-  await page.getByRole('button', { name: 'Generate bracket' }).click();
-  await expect(page.getByRole('status')).toContainText('12 games scheduled from the template');
+  await page.getByRole('button', { name: 'Generate fixtures' }).click();
+  await expect(page.getByRole('status')).toContainText('9 games scheduled from the template');
   const opening = await withDb(client => client.query(
     `select t.name from games g join ministry_teams t on t.id = g.home_team_id
-     where g.sport_block_id = $1 and g.scheduled_date = '2027-01-03' and g.scheduled_time = '14:25' and g.court = 1`,
+     where g.sport_block_id = $1 and g.scheduled_date = '2027-01-03' and g.scheduled_time = '13:50' and g.court = 1`,
     [blockId],
   ));
   expect(opening.rowCount).toBe(1);
   await page.goto('/sports/templates?division=ambassadors');
-  await page.getByLabel('Basketball schedule').selectOption('rainy');
-  const home = page.getByLabel('Row 5 Full court home');
+  const home = page.getByLabel('Row 5 Half court 1 home');
   await expect(home).toHaveValue(opening.rows[0].name);
   await page.getByText('Court settings and templates').click();
   page.once('dialog', dialog => dialog.accept());
@@ -321,13 +320,11 @@ test('generating the one-court Basketball bracket schedules the template and res
   await expect(home).toHaveValue('Team 1');
   await page.getByRole('button', { name: 'Show fixture teams' }).click();
   await expect(home).toHaveValue(opening.rows[0].name);
-  page.once('dialog', dialog => dialog.accept());
   await page.goto(manage);
   await page.getByRole('link', { name: 'Reset block' }).click();
   await page.getByText('I understand these results cannot be recovered').click();
   await page.getByRole('button', { name: 'Reset block' }).click();
-  await expect(page.getByRole('button', { name: 'Generate bracket' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate fixtures' })).toBeVisible();
   await page.goto('/sports/templates?division=ambassadors');
-  await page.getByLabel('Basketball schedule').selectOption('rainy');
   await expect(home).toHaveValue('Team 1');
 });

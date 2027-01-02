@@ -46,7 +46,7 @@ import {
   type LeagueGame,
   type RpcGame,
 } from './plan';
-import { sheet } from '../season-template';
+import { storedSheet } from '../season-template';
 import { supportsTemplateFixtures, templateDraw, templateSchedule } from './template-sync';
 import { usesTwoSundayRotation } from './playoffs';
 import type { Rng } from './rng';
@@ -324,7 +324,7 @@ export function scheduleFromTemplate(db: Db, blockId: string) {
     ]);
     check(templates.error);
     check(occupied.error);
-    const saved = new Map((templates.data ?? []).map(row => [row.week as number, sheet.parse(row.plan)]));
+    const saved = new Map((templates.data ?? []).map(row => [row.week as number, storedSheet.parse(row.plan)]));
     const reservations = (occupied.data ?? []).map(game => {
       const owner = game.sport_blocks as unknown as Pick<BlockRow, 'sport' | 'settings'>;
       const minutes = isKnownSport(owner.sport) ? sportSettings(owner.sport, owner.settings ?? {}).gameMinutes : 20;

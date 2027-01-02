@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ambassadorsBasketballLeague, ambassadorsRainyBasketball, ambassadorsSession, AMBASSADORS_VOLLEYBALL_MINUTES, type AmbassadorsBasketballPlan, type SessionBlock } from './ambassadors-season';
+import { ambassadorsBasketballLeague, ambassadorsSession, type SessionBlock } from './ambassadors-season';
 import { generateBracket, playoffShape, type PlanGame, type PlayoffFormat } from './competition/bracket';
 import { COACH_ACTIVITY } from './competition/playoffs';
 import { scheduleDay, type SchedulableGame } from './competition/scheduler';
@@ -8,7 +8,7 @@ export const division = z.enum(['juniors', 'ambassadors']);
 export type Division = z.infer<typeof division>;
 const text = z.string().max(80);
 const clock = z.iso.time({ precision: -1 });
-export const TEMPLATE_VERSION = 14;
+export const TEMPLATE_VERSION = 15;
 export const BASKETBALL_FIRST_TEMPLATE_VERSION = 13;
 export const HALF_COURTS = ['Half court 1', 'Half court 2'];
 export const FULL_COURT = 'Full court';
@@ -78,7 +78,7 @@ export function activity(start: number, end: number, title: string): Slot {
   return { start: time(start), end: time(end), activity: title, teams: ['', '', '', ''] };
 }
 
-export const templateTeamCount: Record<Division, number> = { juniors: 6, ambassadors: 8 };
+export const templateTeamCount: Record<Division, number> = { juniors: 6, ambassadors: 7 };
 const gameMinutes = 20;
 const sessionStart = 750;
 const prayerMinutes = 5;
@@ -89,15 +89,20 @@ const huddleMinutes = 15;
 const coachMinutes = 15;
 const closingMinutes = 5;
 const basketballMinutes = 15;
-const ambassadorsOpeningStart = 13 * 60 + 45;
+const ambassadorsOpeningStart = 13 * 60;
 const juniorFinish = 14 * 60 + 45;
 const standingsMinutes = 5;
 const coachSports = new Set(['Soccer', 'Chairball', 'Handball', 'Dodgeball']);
 type PlannedGame = SchedulableGame & { label: string; displayTeams: [string, string] };
 
-export function isAmbassadorsBasketball(division: Division, sport: string): boolean {
-  return division === 'ambassadors' && sport === 'Basketball';
+export function defaultTemplateFormat(division: Division, sport: string): PlayoffFormat {
+  const name = sport.toLowerCase();
+  const tiers = division === 'ambassadors' ? ['volleyball', 'soccer', 'handball'].includes(name)
+    : !['volleyball', 'basketball'].includes(name);
+  return tiers ? 'tiers' : 'placements';
 }
+
+const ambassadorsSeeds = ['1st', '2nd', '3rd'].flatMap(rank => [`Group A ${rank}`, `Group B ${rank}`]).concat('Group A 4th');
 
 function templateBracket(bracket: PlanGame[]): PlannedGame[] {
   const names = new Map(bracket.map(g => [g.key, {
@@ -137,7 +142,6 @@ export function juniorLeagueMinutes(sport: string) {
 }
 
 export const TEAM_INTRODUCTIONS = 'Get to know teams';
-const teamIntroductions = { minutes: 5, activity: TEAM_INTRODUCTIONS };
 const preVolleyball = { minutes: 20, activity: 'Pre-Volleyball drills' };
 
 function leagueBlocks(pairs: number[][], minutes: number, labels = ['League', 'League']): SessionBlock[] {
@@ -237,7 +241,12 @@ function openingBasketballRows(group: Division, games: readonly SessionBlock[]) 
       { minutes: 10, activity: 'Basketball drills' },
     );
   } else {
-    blocks.push({ minutes: warmupMinutes, activity: 'Warmup' }, teamIntroductions, theme, ...games);
+    blocks.push(
+      { minutes: 5, activity: 'Warmup' },
+      { minutes: 20, activity: 'CIS Rules and Theme Introduction' },
+      { minutes: 20, activity: TEAM_INTRODUCTIONS },
+      ...games,
+    );
   }
   blocks.push({ minutes: closingMinutes, activity: 'Pray and chant' });
   return blocks.map(block => {
@@ -248,27 +257,26 @@ function openingBasketballRows(group: Division, games: readonly SessionBlock[]) 
   });
 }
 
-function basketballSession(group: Division, week: number, format: PlayoffFormat, rainy: boolean) {
+function basketballSession(group: Division, week: number, format: PlayoffFormat) {
   const juniors = group === 'juniors';
-  const courts = rainy ? [FULL_COURT] : HALF_COURTS;
-  const ambassadorGames = () => rainy ? ambassadorsRainyBasketball(week) : ambassadorsBasketballLeague(week, basketballMinutes);
-  if (week === 0) return { rows: openingBasketballRows(group, juniors ? [] : ambassadorGames()), courts, unplaced: [] };
+  const courts = HALF_COURTS;
+  if (week === 0) {
+    return { rows: openingBasketballRows(group, juniors ? [] : ambassadorsBasketballLeague(week)), courts, unplaced: [] };
+  }
   const blocks = juniors
     ? leagueBlocks([[1, 2, 4, 5], [1, 3, 4, 6], [2, 3, 5, 6]], basketballMinutes, ['Group 1 league', 'Group 2 league'])
-    : ambassadorGames();
-  if (rainy) return { rows: sessionRows(blocks), courts, unplaced: [] };
-
-  const seeds = juniors ? ['1st', '2nd', '3rd'].flatMap(rank => [`Group 1 ${rank}`, `Group 2 ${rank}`])
-    : ['1st', '2nd', '3rd', '4th'].flatMap(rank => [`Group A ${rank}`, `Group B ${rank}`]);
+    : ambassadorsBasketballLeague(week);
+  const seeds = juniors ? ['1st', '2nd', '3rd'].flatMap(rank => [`Group 1 ${rank}`, `Group 2 ${rank}`]) : ambassadorsSeeds;
   const games = templateBracket(generateBracket({ seeds, shape: playoffShape(format) }));
   const playoffSlots = juniors ? 3 : 4;
   const day = schedulePlayoffDay(games, juniors ? 2 : 1, playoffSlots, format, basketballMinutes);
-  const playoffs = juniors ? day.blocks : day.blocks.map(block => ({ ...block, fullCourt: true }));
+  const playoffs = juniors ? day.blocks : day.blocks.map((block, index) => ({
+    ...block, fullCourt: true, minutes: index === 0 ? 15 : 20,
+  }));
   const rows = sessionRows([...blocks, { minutes: standingsMinutes, activity: 'Finalize standings and reset playing areas' }, ...playoffs],
     false, { minutes: (juniors ? 5 : 0) + (playoffSlots - playoffs.length) * basketballMinutes, activity: 'Game review and player rest' });
   return { rows, courts, unplaced: day.remaining };
 }
-
 function juniorSession(sport: string, week: number, format: PlayoffFormat, coach: boolean) {
   const volleyball = sport === 'Volleyball';
   const leagueDays = volleyball ? juniorVolleyballLeague : sport === 'Soccer'
@@ -304,7 +312,6 @@ function juniorSession(sport: string, week: number, format: PlayoffFormat, coach
 export function seasonPlan(
   group: Division,
   overrides: Readonly<Partial<Record<string, PlayoffFormat>>> = {},
-  basketball: AmbassadorsBasketballPlan = 'standard',
 ) {
   const remaining = new Map<string, PlannedGame[]>();
   const sportWeeks = new Map<string, number>();
@@ -314,7 +321,8 @@ export function seasonPlan(
     const date = new Date(Date.UTC(2027, 0, 3 + i * 7)).toISOString().slice(0, 10);
     const venue = /Soccer|Frisbee/.test(sport) ? 'Field' : 'Court';
     const courts = group === 'juniors' ? [`${venue} 1`, `${venue} 2`] : [`${venue} 1`];
-    const templateVersion = sport === 'Basketball' ? TEMPLATE_VERSION : i <= 6 ? BASKETBALL_FIRST_TEMPLATE_VERSION : group === 'juniors' ? 12 : 11;
+    const templateVersion = group === 'ambassadors' && sport !== 'Off' && i !== 20 ? TEMPLATE_VERSION
+      : sport === 'Basketball' ? 14 : i <= 6 ? BASKETBALL_FIRST_TEMPLATE_VERSION : group === 'juniors' ? 12 : 11;
     const plan = { date, sport, courts, templateVersion };
     if (sport === 'Off') return { ...plan, rows: [] };
     if (i === 20) {
@@ -323,36 +331,28 @@ export function seasonPlan(
     const week = sportWeeks.get(sport) ?? 0;
     sportWeeks.set(sport, week + 1);
     const coach = week === 0 && coachSports.has(sport);
+    const format = overrides[sport] ?? defaultTemplateFormat(group, sport);
+    playoffFormats[sport] = format;
     if (sport === 'Basketball') {
-      const rainy = group === 'ambassadors' && basketball === 'rainy';
-      const format = overrides[sport] ?? 'placements';
-      if (!rainy) playoffFormats[sport] = format;
-      const day = basketballSession(group, week, format, rainy);
+      const day = basketballSession(group, week, format);
       remaining.set(sport, day.unplaced);
       return { ...plan, courts: day.courts, rows: day.rows, ...(group === 'ambassadors' ? { location: 'School' } : {}) };
     }
     if (group === 'ambassadors') {
       const session = ambassadorsSession(sport, week);
-      let blocks = session.blocks;
-      const format = overrides[sport] ?? 'placements';
-      playoffFormats[sport] = format;
-      if (format !== 'placements' && blocks.some(block => 'matchLabels' in block && block.matchLabels.includes('Final'))) {
-        const beforePlayoffs = blocks.filter(block =>
-          'activity' in block || block.matchLabels[0].endsWith('league'));
-        const playoffMinutes = blocks.reduce((sum, block) => sum + block.minutes, 0) -
-          beforePlayoffs.reduce((sum, block) => sum + block.minutes, 0);
-        const seeds = ['1st', '2nd', '3rd', '4th'].flatMap(rank => [`Group A ${rank}`, `Group B ${rank}`]);
-        const games = templateBracket(generateBracket({ seeds, shape: playoffShape(format) }));
-        const duration = sport === 'Volleyball' ? AMBASSADORS_VOLLEYBALL_MINUTES : gameMinutes;
-        const day = schedulePlayoffDay(games, session.courts.length, Math.floor(playoffMinutes / duration), format, duration);
+      const blocks: SessionBlock[] = [...session.blocks];
+      if (session.playoffMinutes.length) {
+        if (blocks.length) blocks.push({ minutes: standingsMinutes, activity: 'Finalize standings and reset playing areas' });
+        const games = templateBracket(generateBracket({ seeds: ambassadorsSeeds, shape: playoffShape(format) }));
+        const day = schedulePlayoffDay(games, session.courts.length, session.playoffMinutes.length, format);
         remaining.set(sport, day.remaining);
-        blocks = [...beforePlayoffs, ...day.blocks];
+        blocks.push(...day.blocks.map((block, index) => ({ ...block, minutes: session.playoffMinutes[index] })));
       }
-      if (sport === 'Volleyball' && week === 0) blocks = [{ minutes: 20, activity: 'Volleyball drills' }, { minutes: 20, activity: 'Volleyball skills and team challenges' }, ...blocks];
+      if (sport === 'Volleyball' && week === 0) blocks.unshift(
+        { minutes: 20, activity: 'Volleyball drills' }, { minutes: 20, activity: 'Volleyball skills and team challenges' },
+      );
       return { ...plan, courts: session.courts, location: session.location, rows: sessionRows(blocks, coach) };
     }
-    const format = overrides[sport] ?? (sport === 'Volleyball' ? 'placements' : 'tiers');
-    playoffFormats[sport] = format;
     const { rows, unplaced } = juniorSession(sport, week, format, coach);
     remaining.set(sport, unplaced);
     return { ...plan, rows };

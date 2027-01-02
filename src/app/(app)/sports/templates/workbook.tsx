@@ -7,8 +7,7 @@ import { PrimaryButton, SecondaryButton } from '@/components/cis/button';
 import { PlayoffFormatSelect } from '@/components/cis/playoff-format-select';
 import type { PlayoffFormat } from '@/lib/competition/bracket';
 import { DIVISION_NAME, formatShortDate, formatClockMeridiem, plural } from '@/lib/competition/labels';
-import { FULL_COURT, isAmbassadorsBasketball, seasonPlan, seasonWeekNumber, sheet, activity, templateTeamCount, type Division, type SheetData, type Slot } from '@/lib/season-template';
-import type { AmbassadorsBasketballPlan } from '@/lib/ambassadors-season';
+import { FULL_COURT, seasonPlan, seasonWeekNumber, sheet, activity, templateTeamCount, type Division, type SheetData, type Slot } from '@/lib/season-template';
 import { effectiveWeek, showFixtures, type TemplateDraw } from '@/lib/competition/template-sync';
 import { scheduleCsv } from '@/lib/season-template-export';
 import { saveWeek } from './actions';
@@ -29,7 +28,6 @@ export function Workbook({ saved, edit, initial, teams, draws, exportOnly = fals
   const [formats, setFormats] = useState<Record<Division, Partial<Record<string, PlayoffFormat>>>>({
     juniors: {}, ambassadors: {},
   });
-  const [basketball, setBasketball] = useState<AmbassadorsBasketballPlan>('standard');
   const [index, setIndex] = useState(0);
   const [emptyGame, setEmptyGame] = useState(-1);
   const [options, setOptions] = useState(-1);
@@ -39,7 +37,7 @@ export function Workbook({ saved, edit, initial, teams, draws, exportOnly = fals
   const [pending, start] = useTransition();
   function divisionPlan(division: Division) {
     const liveFormats = Object.fromEntries(draws.filter(d => d.division === division).map(d => [d.sport, d.format]));
-    return seasonPlan(division, { ...liveFormats, ...formats[division] }, basketball);
+    return seasonPlan(division, { ...liveFormats, ...formats[division] });
   }
   const defaults = divisionPlan(group);
   function previewWeeks(division: Division, plans: SheetData[]) {
@@ -59,8 +57,7 @@ export function Workbook({ saved, edit, initial, teams, draws, exportOnly = fals
   const { plan } = current;
   const names = new Map(teams.map(team => [team.id, team.name]));
   function drawFor(division: Division, weekPlan: SheetData) {
-    return draws.find(d => d.division === division && d.sport === weekPlan.sport &&
-      (!isAmbassadorsBasketball(division, d.sport) || d.oneCourtBasketball === (weekPlan.courts.length === 1)));
+    return draws.find(d => d.division === division && d.sport === weekPlan.sport);
   }
   const draw = drawFor(group, plan);
   const display = showFixtures(plan, draw, names);
@@ -130,14 +127,6 @@ export function Workbook({ saved, edit, initial, teams, draws, exportOnly = fals
       {format && <PlayoffFormatSelect value={format} teamCount={templateTeamCount[group]} onChange={nextFormat => {
         if (go(index)) setFormats(previous => ({ ...previous, [group]: { ...previous[group], [sport]: nextFormat } }));
       }} />}
-      {isAmbassadorsBasketball(group, sport) && <Field label="Basketball schedule">
-        {props => <SelectInput {...props} value={basketball} onChange={event => {
-          if (go(index)) setBasketball(event.target.value === 'standard' ? 'standard' : 'rainy');
-        }}>
-          <option value="rainy">Rainy day · full-court bracket</option>
-          <option value="standard">Normal · half-court league, full-court playoffs</option>
-        </SelectInput>}
-      </Field>}
   </>;
   const weekPicker = (
       <Field label="Week">{props => <SelectInput {...props} value={index} onChange={e => go(Number(e.target.value))}>
