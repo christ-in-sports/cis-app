@@ -17,6 +17,8 @@ const coachSports = {
 it.each(divisions)('opens every scheduled %s session with prayer and warmup, and huddles at the closest break', division => {
   const { weeks } = seasonPlan(division);
   expect(weeks).toHaveLength(21);
+  expect(seasonWeekNumber(1)).toBeNull();
+  expect(seasonWeekNumber(2)).toBe(2);
   expect(weeks[20].date).toBe('2027-05-23');
   expect(weeks.filter(week => !week.rows.length).map(week => week.date))
     .toEqual(['2027-01-10', '2027-02-07', '2027-02-21', '2027-04-25', '2027-05-02']);
