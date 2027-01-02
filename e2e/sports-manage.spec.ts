@@ -4,9 +4,9 @@
  * game day, edit a block with games (its sport is locked), and reset it.
  *
  * Generating fixtures uses every team in the division, so the counts it asserts
- * need a season with exactly the teams it creates. It therefore makes its own
- * season, makes it the current one for the run, and puts the previous current
- * season back afterwards. It refuses to run against anything but a local database.
+ * need a season with exactly the teams they create. Each test starts with a
+ * fresh current season and restores the previous one afterwards. This suite
+ * only runs against a local database.
  */
 
 import { test, expect, type Page } from '@playwright/test';
@@ -113,18 +113,16 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 15_000 });
 }
 
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'default' });
 
 test.beforeAll(async () => {
   test.skip(!(await localStackIsRunning()), 'needs a local Supabase stack -- run `npx supabase start` first');
   await ensureUser(PROGRAM, 'program');
   await ensureUser(COACH, 'coach');
-  await seed();
 });
 
-test.afterAll(async () => {
-  if (await localStackIsRunning()) await cleanup();
-});
+test.beforeEach(seed);
+test.afterEach(cleanup);
 
 test('a coach is sent away from Manage', async ({ page }) => {
   await signIn(page, COACH);
@@ -162,10 +160,11 @@ test('Program Team creates, fills, schedules, clears, edits and resets a block',
   await expect(page.getByText('8 teams in one table makes 28 games. Each team plays 7.')).toBeVisible();
 
   // ---- Generate fixtures ------------------------------------------------------
-  await page.waitForTimeout(4000); // let the live-refresh reload that creating the block triggers finish
   await page.getByRole('button', { name: 'Generate fixtures' }).click();
   await expect(page.getByRole('status')).toContainText('28 fixtures generated');
-  await expect(page.getByText('Schedule a game day').first()).toBeVisible();
+  // Verify the saved fixtures through a fresh read after the action completes.
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Schedule a game day' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Generate fixtures' })).toHaveCount(0);
 
   // ---- Schedule a game day, with its capacity shown first --------------------
@@ -226,11 +225,9 @@ test('volleyball: every set can be scored, a level set is refused, and points ca
   await page.getByText('League only', { exact: true }).click();
   await page.getByRole('button', { name: 'Create block' }).click();
   await expect(page.getByRole('heading', { name: 'Juniors volleyball' })).toBeVisible();
-  // Creating the block makes the live-refresh socket reload the page about half a
-  // second later; generating inside that window can show the page from before it.
-  await page.waitForTimeout(4000);
   await page.getByRole('button', { name: 'Generate fixtures' }).click();
   await expect(page.getByRole('status')).toContainText('28 fixtures generated');
+  await page.reload();
   await expect(page.getByRole('link', { name: 'Schedule a game day' })).toBeVisible();
   await page.getByRole('link', { name: 'Schedule a game day' }).click();
   await page.getByLabel('Date').fill('2026-11-21');
@@ -272,62 +269,61 @@ test('volleyball: every set can be scored, a level set is refused, and points ca
   await expect(page.getByRole('heading', { name: 'Score saved' })).toBeVisible();
 });
 
-test('generating the one-court Basketball bracket schedules the template and resetting restores team numbers', async ({ page }) => {
+test('generating seven-team Soccer fixtures schedules the template and resetting restores team numbers', async ({ page }) => {
   const blockId = await withDb(async client => {
     const season = await client.query(
       "update seasons set ends_on = '2027-05-23' where name = $1 returning id", [SEASON_NAME],
     );
     const id = season.rows[0].id;
-    // A Juniors reservation at the exact opening time leaves Ambassadors court 1 available.
+    // A Juniors reservation on field 3 leaves the separate Ambassadors field available.
     await client.query(
       `with junior_block as (
          insert into sport_blocks (season_id, division, sport, format, league_structure, status)
          values ($1, 'juniors', 'handball', 'league', 'round_robin', 'league') returning id
        )
        insert into games (sport_block_id, stage, round, label, home_team_id, away_team_id, scheduled_date, scheduled_time, court)
-       select b.id, 'league', 1, 'Round 1', h.id, a.id, '2027-01-03', '14:25', 1
+       select b.id, 'league', 1, 'Round 1', h.id, a.id, '2027-03-07', '12:45', 3
        from junior_block b
        join ministry_teams h on h.season_id = $1 and h.name = $2
        join ministry_teams a on a.season_id = $1 and a.name = $3`,
       [id, JUNIORS[0], JUNIORS[1]],
     );
-    for (const name of ['E2E Blue', 'E2E Red', 'E2E Green', 'E2E Gold']) {
+    for (const name of ['E2E Blue', 'E2E Red', 'E2E Green']) {
       await client.query("insert into ministry_teams (name, division, season_id) values ($1, 'ambassadors', $2)", [name, id]);
     }
     const block = await client.query(
       `insert into sport_blocks (season_id, division, sport, format, league_structure)
-       values ($1, 'ambassadors', 'basketball', 'knockout', null) returning id`, [id],
+       values ($1, 'ambassadors', 'soccer', 'league', 'round_robin') returning id`, [id],
     );
     return block.rows[0].id;
   });
   await signIn(page, PROGRAM);
   const manage = '/sports/manage?division=ambassadors&block=' + blockId;
   await page.goto(manage);
-  await page.getByRole('button', { name: 'Generate bracket' }).click();
-  await expect(page.getByRole('status')).toContainText('12 games scheduled from the template');
+  await page.getByRole('button', { name: 'Generate fixtures' }).click();
+  await expect(page.getByRole('status')).toContainText('21 games scheduled from the template');
   const opening = await withDb(client => client.query(
     `select t.name from games g join ministry_teams t on t.id = g.home_team_id
-     where g.sport_block_id = $1 and g.scheduled_date = '2027-01-03' and g.scheduled_time = '14:25' and g.court = 1`,
+     where g.sport_block_id = $1 and g.scheduled_date = '2027-03-07' and g.scheduled_time = '12:45' and g.court = 3`,
     [blockId],
   ));
   expect(opening.rowCount).toBe(1);
   await page.goto('/sports/templates?division=ambassadors');
-  await page.getByLabel('Basketball schedule').selectOption('rainy');
-  const home = page.getByLabel('Row 5 Full court home');
+  await page.getByLabel('Week', { exact: true }).selectOption('9');
+  const home = page.getByLabel('Row 3 Field 3 home');
   await expect(home).toHaveValue(opening.rows[0].name);
   await page.getByText('Court settings and templates').click();
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Reset week to template' }).click();
-  await expect(home).toHaveValue('Team 1');
+  await expect(home).toHaveValue('Team 4');
   await page.getByRole('button', { name: 'Show fixture teams' }).click();
   await expect(home).toHaveValue(opening.rows[0].name);
-  page.once('dialog', dialog => dialog.accept());
   await page.goto(manage);
   await page.getByRole('link', { name: 'Reset block' }).click();
   await page.getByText('I understand these results cannot be recovered').click();
   await page.getByRole('button', { name: 'Reset block' }).click();
-  await expect(page.getByRole('button', { name: 'Generate bracket' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate fixtures' })).toBeVisible();
   await page.goto('/sports/templates?division=ambassadors');
-  await page.getByLabel('Basketball schedule').selectOption('rainy');
-  await expect(home).toHaveValue('Team 1');
+  await page.getByLabel('Week', { exact: true }).selectOption('9');
+  await expect(home).toHaveValue('Team 4');
 });

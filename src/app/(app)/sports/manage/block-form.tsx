@@ -80,7 +80,7 @@ export function BlockForm({
         division: v.division,
         sport: v.sport,
         format: v.format,
-        leagueStructure: v.format === 'league_knockout' ? v.leagueStructure : null,
+        leagueStructure: v.format === 'knockout' ? null : v.format === 'league' ? 'round_robin' : v.leagueStructure,
         startsOn: v.startsOn || null,
         endsOn: v.endsOn || null,
         settings: {
@@ -121,7 +121,12 @@ export function BlockForm({
             }} />
             <ChoiceGroup name="division" legend="Division" choices={DIVISION_CHOICES} value={v.division} onChange={(d) => {
               if (editing) set('division', d);
-              else setV(previous => ({ ...previous, division: d, leagueStructure: d === 'juniors' && previous.sport !== 'basketball' ? 'round_robin' : 'groups' }));
+              else setV(previous => ({
+                ...previous,
+                division: d,
+                format: d === 'ambassadors' ? 'league' : 'league_knockout',
+                leagueStructure: d === 'juniors' && previous.sport === 'basketball' ? 'groups' : 'round_robin',
+              }));
             }} />
           </>
         )}

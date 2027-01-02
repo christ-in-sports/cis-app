@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { checkAnyRole } from '@/lib/auth/roles';
-import { saveInput, TEMPLATE_VERSION } from '@/lib/season-template';
+import { AMBASSADORS_TEMPLATE_VERSION, saveInput, TEMPLATE_VERSION } from '@/lib/season-template';
 
 export async function saveWeek(input: unknown) {
   const { userId, hasRole, supabase } = await checkAnyRole(['director', 'program']);
@@ -9,7 +9,7 @@ export async function saveWeek(input: unknown) {
   const result = saveInput.safeParse(input);
   if (!result.success) return { error: result.error.issues[0].message };
   const { division, week, plan, revision } = result.data;
-  const currentPlan = { ...plan, templateVersion: TEMPLATE_VERSION };
+  const currentPlan = { ...plan, templateVersion: division === 'ambassadors' ? AMBASSADORS_TEMPLATE_VERSION : TEMPLATE_VERSION };
   const table = supabase.from('season_templates');
   const query = revision
     ? table.update({ plan: currentPlan, revision: crypto.randomUUID() }).eq('division', division).eq('week', week).eq('revision', revision)
