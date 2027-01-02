@@ -71,7 +71,7 @@ it('puts the rules and theme on opening Sunday and team introductions before Wee
   const weekTwo = season('ambassadors')[2];
   expect(weekTwo.rows[2]).toMatchObject({ start: '12:45', end: '13:00', activity: 'Get to know teams' });
   expect(gameRows(weekTwo)[0].start).toBe('13:00');
-  expect(weekTwo.rows[4]).toMatchObject({ start: '13:15', end: '13:30', activity: 'Huddle' });
+  expect(weekTwo.rows[4]).toMatchObject({ start: '13:20', end: '13:35', activity: 'Huddle' });
 });
 
 it.each(divisions)('schedules dedicated %s coach activity only for the selected sports', division => {
@@ -148,7 +148,7 @@ it('fits the Ambassadors league-only schedule from the workbook', () => {
   expect(playoffFormats).toEqual({});
   expect(unscheduled).toEqual({});
   const sports = {
-    Basketball: [['2027-01-17', 8, '14:20'], ['2027-01-24', 13, '14:50']],
+    Basketball: [['2027-01-17', 10, '14:45'], ['2027-01-24', 11, '14:45']],
     Volleyball: [['2027-01-31', 6, '14:55'], ['2027-02-14', 7, '14:50'], ['2027-02-28', 8, '15:05']],
     Soccer: [['2027-03-07', 9, '14:40'], ['2027-03-14', 12, '14:45']],
     Dodgeball: [['2027-03-21', 10, '14:45'], ['2027-03-28', 11, '14:45']],
@@ -174,6 +174,15 @@ it('fits the Ambassadors league-only schedule from the workbook', () => {
   expect(soccer.flatMap(gameRows).some(row => row.teams[5])).toBe(true);
   expect(weeks.filter(week => week.sport === 'Volleyball').flatMap(week => week.rows)
     .some(row => row.activity === 'Volleyball skills and team challenges')).toBe(false);
+});
+
+it('gives every Ambassadors Basketball team two longer games and 100 total minutes', () => {
+  const games = season('ambassadors').filter(week => week.sport === 'Basketball').flatMap(gameRows);
+  for (let team = 1; team <= 7; team++) {
+    const durations = games.filter(game => game.teams.includes(`Team ${team}`))
+      .map(game => minutes(game.end) - minutes(game.start));
+    expect(durations.sort((a, b) => a - b)).toEqual([15, 15, 15, 15, 20, 20]);
+  }
 });
 
 it.each(PLAYOFF_FORMATS)('accounts for every game in Juniors %s previews, including overflow', format => {
